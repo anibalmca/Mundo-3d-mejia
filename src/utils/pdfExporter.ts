@@ -123,11 +123,21 @@ export async function exportNeighborhoodPdf(
   doc.setTextColor(255, 255, 255);
   cHeaders.forEach((h, i) => doc.text(h, cXs[i] + 1.5, cy));
 
+  const c1W = LUMINAIRES.filter((l) => l.houseId === 'casa1').reduce((s, l) => s + l.watts, 0);
+  const c2W = LUMINAIRES.filter((l) => l.houseId === 'casa2').reduce((s, l) => s + l.watts, 0);
+  const c3W = LUMINAIRES.filter((l) => l.houseId === 'casa3').reduce((s, l) => s + l.watts, 0);
+  const leyW = LUMINAIRES.filter((l) => l.houseId === 'leyder').reduce((s, l) => s + l.watts, 0);
+  const apList = LUMINAIRES.filter((l) => l.houseId === 'calle');
+  const apW = apList.reduce((s, l) => s + l.watts, 0);
+  const totalW = c1W + c2W + c3W + leyW + apW;
+  const totalAmps = (totalW / (220 * 0.94)).toFixed(2);
+
   const cRows = [
-    ['C-1 (TD-1)', 'Alumbrado Interior + Ingreso Casa 01', '4', '64 W', '1.00', '64 W', '0.32 A', '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
-    ['C-2 (TD-2)', 'Alumbrado Interior + Ingreso Casa 02', '4', '66 W', '1.00', '66 W', '0.33 A', '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
-    ['C-3 (TD-3)', 'Alumbrado Interior + Ingreso Casa 03', '4', '66 W', '1.00', '66 W', '0.33 A', '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
-    ['C-AP (Vial)', 'Alumbrado Público Vial 4 Postes LED', '4', '280 W', '1.00', '280 W', '1.33 A', '2x20A + Fotocelda · 2x4.0mm2 NYY+T'],
+    ['C-1 (TD-1)', 'Alumbrado Interior + Ingreso Casa 01', '4', `${c1W} W`, '1.00', `${c1W} W`, `${(c1W / (220 * 0.92)).toFixed(2)} A`, '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
+    ['C-2 (TD-2)', 'Alumbrado Interior + Ingreso Casa 02', '4', `${c2W} W`, '1.00', `${c2W} W`, `${(c2W / (220 * 0.92)).toFixed(2)} A`, '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
+    ['C-3 (TD-3)', 'Alumbrado Interior + Ingreso Casa 03', '4', `${c3W} W`, '1.00', `${c3W} W`, `${(c3W / (220 * 0.92)).toFixed(2)} A`, '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
+    ['C-GEN (GE-01)', 'Casa de LEYDER (Incandescentes / Grupo)', '2', `${leyW} W`, '1.00', `${leyW} W`, `${(leyW / 220).toFixed(2)} A`, '2x15A + AVR 1800 RPM · 2x4mm2 NYY'],
+    ['C-AP (Vial)', `Alumbrado Público Vial ${apList.length} Postes LED`, `${apList.length}`, `${apW} W`, '1.00', `${apW} W`, `${(apW / (220 * 0.96)).toFixed(2)} A`, '2x20A + Fotocelda · 2x4.0mm2 NYY+T'],
   ];
 
   cy += 7;
@@ -147,12 +157,12 @@ export async function exportNeighborhoodPdf(
   doc.rect(16, cy - 4.5, pageW - 32, 7.5, 'F');
   doc.setFont('helvetica', 'bold');
   doc.text('TOTAL GENERAL BARRIO (ITM GENERAL 2x40A)', 17.5, cy);
-  doc.text('16', cXs[2] + 1.5, cy);
-  doc.text('476 W', cXs[3] + 1.5, cy);
+  doc.text(`${LUMINAIRES.length}`, cXs[2] + 1.5, cy);
+  doc.text(`${totalW} W`, cXs[3] + 1.5, cy);
   doc.text('1.00', cXs[4] + 1.5, cy);
-  doc.text('476 W', cXs[5] + 1.5, cy);
-  doc.text('2.30 A', cXs[6] + 1.5, cy);
-  doc.text('Acometida 2x10mm2 NHX-90 + Pozo a Tierra', cXs[7] + 1.5, cy);
+  doc.text(`${totalW} W`, cXs[5] + 1.5, cy);
+  doc.text(`${totalAmps} A`, cXs[6] + 1.5, cy);
+  doc.text('Acometida 2x10mm2 NHX-90 + GE-01 + PAT', cXs[7] + 1.5, cy);
 
   // ================= PÁGINA 2: PLANO ARQUITECTÓNICO Y DISTRIBUCIÓN 2D ACOTADA =================
   if (planSvg) {
@@ -199,13 +209,13 @@ export async function exportNeighborhoodPdf(
   doc.setTextColor(255, 255, 255);
   headers.forEach((h, i) => doc.text(h, colXs[i] + 1, y));
 
-  y += 5.4;
+  y += 5.0;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.1);
+  doc.setFontSize(6.9);
   LUMINAIRES.forEach((lum, idx) => {
     if (idx % 2 === 0) {
       doc.setFillColor(248, 250, 252);
-      doc.rect(13, y - 3.6, pageW - 26, 5.2, 'F');
+      doc.rect(13, y - 3.3, pageW - 26, 4.55, 'F');
     }
     doc.setTextColor(15, 23, 42);
     const row = [
@@ -217,14 +227,14 @@ export async function exportNeighborhoodPdf(
       `${lum.mountingHeightM.toFixed(2)}m`,
       `${lum.ipIk} · ${lum.powerFactor.toFixed(2)}`,
       `${lum.achievedLux} lx`,
-      `${lum.category === 'vial' ? 'DGE/MEM' : 'EM.010'} (${lum.requiredLux})`,
+      `${lum.category === 'vial' ? 'DGE/MEM' : 'EM.010'} (${lum.requiredLux})`.slice(0, 26),
     ];
     row.forEach((cell, i) => doc.text(cell, colXs[i] + 1, y));
-    y += 5.2;
+    y += 4.55;
   });
 
   // Lower half of Page 3: Unifilar SVG (left) + Memoria de Cálculo (right)
-  const lowerY = y + 4;
+  const lowerY = y + 3.5;
   if (unifilarSvg) {
     try {
       const uniPng = await rasterizeSvgToPng(unifilarSvg, 1280, 490);

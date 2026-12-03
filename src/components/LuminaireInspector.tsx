@@ -5,6 +5,7 @@ import { LuminaireSpec } from '../data/lightingData';
 interface LuminaireInspectorProps {
   luminaire: LuminaireSpec;
   isOn: boolean;
+  powerCutByGenerator?: boolean;
   onToggle: (id: string) => void;
   onFocus: (id: string) => void;
   onClose: () => void;
@@ -13,6 +14,7 @@ interface LuminaireInspectorProps {
 export const LuminaireInspector: React.FC<LuminaireInspectorProps> = ({
   luminaire,
   isOn,
+  powerCutByGenerator = false,
   onToggle,
   onFocus,
   onClose,
@@ -53,6 +55,12 @@ export const LuminaireInspector: React.FC<LuminaireInspectorProps> = ({
 
       {/* Scrollable Technical Content */}
       <div className="overflow-y-auto px-5 py-4 space-y-4">
+        {powerCutByGenerator && (
+          <div className="rounded-lg border border-rose-500/40 bg-rose-950/70 px-3 py-2 text-xs text-rose-200">
+            Sin energía: el Grupo Electrógeno GE-01 está apagado. Enciéndelo haciendo clic en el generador junto a la casa de Leyder.
+          </div>
+        )}
+
         {/* Individual Power & Focus Controls */}
         <div className="flex items-center gap-2">
           <button

@@ -9,16 +9,15 @@ interface ElectricalSchematic2DProps {
   luminaireStates: Record<string, boolean>;
 }
 
-const SCALE = 40;
-const WORLD_X_MIN = -13.5;
-const WORLD_Z_MIN = -6.5;
+const SCALE = 26;
+const WORLD_Z_MIN = -6.2;
 
 function toSvgX(wx: number): number {
-  return 45 + (wx - WORLD_X_MIN) * SCALE;
+  return 590 + wx * SCALE;
 }
 
 function toSvgY(wz: number): number {
-  return 45 + (wz - WORLD_Z_MIN) * SCALE;
+  return 48 + (wz - WORLD_Z_MIN) * SCALE;
 }
 
 export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
@@ -54,15 +53,22 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
     return `M ${x1} ${y1} Q ${mx + nx} ${my + ny} ${x2} ${y2}`;
   };
 
+  const c1Watts = LUMINAIRES.filter((l) => l.houseId === 'casa1').reduce((s, l) => s + l.watts, 0);
+  const c2Watts = LUMINAIRES.filter((l) => l.houseId === 'casa2').reduce((s, l) => s + l.watts, 0);
+  const c3Watts = LUMINAIRES.filter((l) => l.houseId === 'casa3').reduce((s, l) => s + l.watts, 0);
+  const leyWatts = LUMINAIRES.filter((l) => l.houseId === 'leyder').reduce((s, l) => s + l.watts, 0);
+  const apLums = LUMINAIRES.filter((l) => l.houseId === 'calle');
+  const apWatts = apLums.reduce((s, l) => s + l.watts, 0);
+
   const circuitSummary = [
     {
       circuit: 'C-1 (TD-1)',
       desc: 'Alumbrado Interior + Ingreso Casa 01',
       count: 4,
-      watts: 64,
+      watts: c1Watts,
       demandFactor: 1.0,
-      maxDemandW: 64,
-      amps: (64 / (220 * 0.92)).toFixed(2),
+      maxDemandW: c1Watts,
+      amps: (c1Watts / (220 * 0.92)).toFixed(2),
       itm: '2×15 A + ID 2×25A 30mA',
       cable: '2×2.5 mm² TW-80 + 1×2.5 mm² (T)',
     },
@@ -70,10 +76,10 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
       circuit: 'C-2 (TD-2)',
       desc: 'Alumbrado Interior + Ingreso Casa 02',
       count: 4,
-      watts: 66,
+      watts: c2Watts,
       demandFactor: 1.0,
-      maxDemandW: 66,
-      amps: (66 / (220 * 0.92)).toFixed(2),
+      maxDemandW: c2Watts,
+      amps: (c2Watts / (220 * 0.92)).toFixed(2),
       itm: '2×15 A + ID 2×25A 30mA',
       cable: '2×2.5 mm² TW-80 + 1×2.5 mm² (T)',
     },
@@ -81,27 +87,39 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
       circuit: 'C-3 (TD-3)',
       desc: 'Alumbrado Interior + Ingreso Casa 03',
       count: 4,
-      watts: 66,
+      watts: c3Watts,
       demandFactor: 1.0,
-      maxDemandW: 66,
-      amps: (66 / (220 * 0.92)).toFixed(2),
+      maxDemandW: c3Watts,
+      amps: (c3Watts / (220 * 0.92)).toFixed(2),
       itm: '2×15 A + ID 2×25A 30mA',
       cable: '2×2.5 mm² TW-80 + 1×2.5 mm² (T)',
     },
     {
-      circuit: 'C-AP (Vial)',
-      desc: 'Alumbrado Público Vial 4 Postes LED',
-      count: 4,
-      watts: 280,
+      circuit: 'C-GEN (GE-01)',
+      desc: 'Casa de LEYDER (Focos Incandescentes vía Grupo Electrógeno)',
+      count: 2,
+      watts: leyWatts,
       demandFactor: 1.0,
-      maxDemandW: 280,
-      amps: (280 / (220 * 0.96)).toFixed(2),
+      maxDemandW: leyWatts,
+      amps: (leyWatts / (220 * 1.0)).toFixed(2),
+      itm: '2×15 A + AVR 1800 RPM',
+      cable: 'Acometida 2×4.0 mm² NYY desde GE-01',
+    },
+    {
+      circuit: 'C-AP (Vial)',
+      desc: `Alumbrado Público Vial ${apLums.length} Postes LED`,
+      count: apLums.length,
+      watts: apWatts,
+      demandFactor: 1.0,
+      maxDemandW: apWatts,
+      amps: (apWatts / (220 * 0.96)).toFixed(2),
       itm: '2×20 A + Fotocelda NEMA',
       cable: '2×4.0 mm² NYY + T (Ducto HDPE)',
     },
   ];
 
   const totalInstalledW = circuitSummary.reduce((acc, c) => acc + c.watts, 0);
+  const totalPoints = LUMINAIRES.length;
   const totalAmps = (totalInstalledW / (220 * 0.94)).toFixed(2);
 
   return (
@@ -267,12 +285,12 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                       <td className="border border-slate-400 px-3 py-2" colSpan={2}>
                         TOTAL GENERAL DEL BARRIO (ITM GENERAL 2×40 A)
                       </td>
-                      <td className="border border-slate-400 px-3 py-2 text-center">16</td>
+                      <td className="border border-slate-400 px-3 py-2 text-center">{totalPoints}</td>
                       <td className="border border-slate-400 px-3 py-2 text-right">{totalInstalledW} W</td>
                       <td className="border border-slate-400 px-3 py-2 text-right">1.00</td>
                       <td className="border border-slate-400 px-3 py-2 text-right">{totalInstalledW} W</td>
                       <td className="border border-slate-400 px-3 py-2 text-right">{totalAmps} A</td>
-                      <td className="border border-slate-400 px-3 py-2">Acometida 2×10 mm² NHX-90 + Pozo a Tierra</td>
+                      <td className="border border-slate-400 px-3 py-2">Acometida 2×10 mm² NHX-90 + GE-01 + Pozo a Tierra</td>
                     </tr>
                   </tbody>
                 </table>
@@ -315,22 +333,22 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               </text>
 
               {/* Street & Sidewalks */}
-              <rect x={toSvgX(-13.0)} y={toSvgY(1.4)} width={26 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1.2" />
-              <text x={toSvgX(-12.6)} y={toSvgY(2.25)} fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fill="#475569">
+              <rect x={toSvgX(-16.5)} y={toSvgY(1.4)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1.2" />
+              <text x={toSvgX(-16.0)} y={toSvgY(2.25)} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#475569">
                 VEREDA NORTE (1.60 m)
               </text>
 
-              <rect x={toSvgX(-13.0)} y={toSvgY(3.0)} width={26 * SCALE} height={5.6 * SCALE} fill="#f1f5f9" stroke="#111827" strokeWidth="1.5" />
-              <line x1={toSvgX(-12.8)} y1={toSvgY(5.8)} x2={toSvgX(12.8)} y2={toSvgY(5.8)} stroke="#64748b" strokeWidth="1.5" strokeDasharray="16 12" />
-              <text x={toSvgX(0)} y={toSvgY(5.55)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight="600" fill="#334155">
+              <rect x={toSvgX(-16.5)} y={toSvgY(3.0)} width={33 * SCALE} height={5.6 * SCALE} fill="#f1f5f9" stroke="#111827" strokeWidth="1.5" />
+              <line x1={toSvgX(-16.2)} y1={toSvgY(5.8)} x2={toSvgX(16.2)} y2={toSvgY(5.8)} stroke="#64748b" strokeWidth="1.5" strokeDasharray="14 10" />
+              <text x={toSvgX(0)} y={toSvgY(5.45)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="600" fill="#334155">
                 PISTA ASFALTADA RESIDENCIAL (ANCHO 5.60 m) — INTERDISTANCIA POSTES 7.00 m
               </text>
 
               {/* Pole Spacing Dimensions */}
               {[-10.5, -3.5, 3.5].map((px, idx) => (
                 <g key={`pdim-${idx}`}>
-                  <line x1={toSvgX(px)} y1={toSvgY(4.5)} x2={toSvgX(px + 7.0)} y2={toSvgY(4.5)} stroke="#0369a1" strokeWidth="1" strokeDasharray="3 3" />
-                  <text x={toSvgX(px + 3.5)} y={toSvgY(4.35)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#0369a1">
+                  <line x1={toSvgX(px)} y1={toSvgY(4.4)} x2={toSvgX(px + 7.0)} y2={toSvgY(4.4)} stroke="#0369a1" strokeWidth="1" strokeDasharray="3 3" />
+                  <text x={toSvgX(px + 3.5)} y={toSvgY(4.25)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fill="#0369a1">
                     7.00 m
                   </text>
                 </g>
@@ -341,7 +359,55 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 <rect key={`cw-${i}`} x={toSvgX(-4.6)} y={toSvgY(3.3 + i * 0.85)} width={1.0 * SCALE} height={0.45 * SCALE} fill="none" stroke="#64748b" strokeWidth="1" />
               ))}
 
-              <rect x={toSvgX(-13.0)} y={toSvgY(8.6)} width={26 * SCALE} height={1.0 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1.2" />
+              <rect x={toSvgX(-16.5)} y={toSvgY(8.6)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1.2" />
+              <text x={toSvgX(-16.0)} y={toSvgY(9.55)} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#475569">
+                VEREDA SUR + LÍNEA ALTA TENSIÓN (SEIN)
+              </text>
+
+              {/* HV Lattice Towers & Overhead Line */}
+              <line x1={toSvgX(-16.5)} y1={toSvgY(9.65)} x2={toSvgX(16.5)} y2={toSvgY(9.65)} stroke="#0f172a" strokeWidth="1.2" strokeDasharray="8 4" />
+              {[-15.5, -5.2, 5.2, 15.5].map((tx, idx) => (
+                <g key={`hv-${idx}`}>
+                  <rect x={toSvgX(tx) - 8} y={toSvgY(9.65) - 8} width="16" height="16" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.4" />
+                  <line x1={toSvgX(tx) - 8} y1={toSvgY(9.65) - 8} x2={toSvgX(tx) + 8} y2={toSvgY(9.65) + 8} stroke="#0284c7" strokeWidth="1" />
+                  <line x1={toSvgX(tx) + 8} y1={toSvgY(9.65) - 8} x2={toSvgX(tx) - 8} y2={toSvgY(9.65) + 8} stroke="#0284c7" strokeWidth="1" />
+                  <text x={toSvgX(tx)} y={toSvgY(9.65) + 20} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="700" fill="#0369a1">
+                    TORRE AT
+                  </text>
+                </g>
+              ))}
+
+              {/* Casa de LEYDER (South side across street) + Grupo Electrógeno GE-01 */}
+              <g>
+                <rect x={toSvgX(-2.4)} y={toSvgY(11.4)} width={4.8 * SCALE} height={4.8 * SCALE} fill="#ffffff" stroke="#111827" strokeWidth="2.8" />
+                <line x1={toSvgX(0.3)} y1={toSvgY(11.4)} x2={toSvgX(0.3)} y2={toSvgY(12.4)} stroke="#111827" strokeWidth="2" />
+                <line x1={toSvgX(0.3)} y1={toSvgY(13.5)} x2={toSvgX(0.3)} y2={toSvgY(16.2)} stroke="#111827" strokeWidth="2" />
+                <text x={toSvgX(-1.05)} y={toSvgY(12.2)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="600" fill="#475569">
+                  DORM.
+                </text>
+                <text x={toSvgX(1.35)} y={toSvgY(12.2)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="600" fill="#475569">
+                  BAÑO
+                </text>
+                <text x={toSvgX(0)} y={toSvgY(16.95)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#0369a1">
+                  CASA DE LEYDER (4.80 m × 4.80 m) — LETRERO 3D "LEYDER"
+                </text>
+                {/* Bed & Bath schematic outlines */}
+                <rect x={toSvgX(-1.8)} y={toSvgY(13.4)} width={1.3 * SCALE} height={1.85 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+                <rect x={toSvgX(1.35)} y={toSvgY(14.5)} width={0.45 * SCALE} height={0.55 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+                <rect x={toSvgX(0.65)} y={toSvgY(14.6)} width={0.45 * SCALE} height={0.4 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+
+                {/* Grupo Electrógeno GE-01 + feeder cable */}
+                <rect x={toSvgX(3.05)} y={toSvgY(12.85)} width={1.5 * SCALE} height={1.1 * SCALE} fill="#fef3c7" stroke="#b45309" strokeWidth="1.8" />
+                <text x={toSvgX(3.8)} y={toSvgY(13.45)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="700" fill="#92400e">
+                  GE-01
+                </text>
+                <text x={toSvgX(3.8)} y={toSvgY(14.5)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="600" fill="#92400e">
+                  220V · 60Hz · 1800 RPM
+                </text>
+                <line x1={toSvgX(3.05)} y1={toSvgY(13.4)} x2={toSvgX(2.4)} y2={toSvgY(13.4)} stroke="#b45309" strokeWidth="2.2" strokeDasharray="4 2" />
+                <path d={renderArcConduit(toSvgX(2.4), toSvgY(13.4), toSvgX(1.35), toSvgY(13.8), 10)} fill="none" stroke="#dc2626" strokeWidth="1.3" />
+                <path d={renderArcConduit(toSvgX(1.35), toSvgY(13.8), toSvgX(-1.05), toSvgY(13.7), -12)} fill="none" stroke="#dc2626" strokeWidth="1.3" />
+              </g>
 
               {/* TG + Pozo a Tierra */}
               <g>
@@ -492,18 +558,19 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
 
               {/* Luminaires */}
               {LUMINAIRES.map((lum) => {
+                const isSouthPole = lum.id === 'ap-5';
                 const cx = toSvgX(lum.position[0]);
-                const cy = toSvgY(lum.category === 'vial' ? 2.75 : lum.position[2]);
+                const cy = toSvgY(lum.category === 'vial' ? (isSouthPole ? 8.85 : 2.75) : lum.position[2]);
                 const isOn = luminaireStates[lum.id] ?? true;
 
                 if (lum.category === 'vial') {
-                  const armEndY = toSvgY(3.85);
+                  const armEndY = toSvgY(isSouthPole ? 7.75 : 3.85);
                   return (
                     <g key={lum.id}>
-                      <circle cx={cx} cy={cy} r="7" fill={isOn ? '#fef3c7' : '#ffffff'} stroke="#0369a1" strokeWidth="2" />
+                      <circle cx={cx} cy={cy} r="6.5" fill={isOn ? '#fef3c7' : '#ffffff'} stroke="#0369a1" strokeWidth="2" />
                       <line x1={cx} y1={cy} x2={cx} y2={armEndY} stroke="#0369a1" strokeWidth="2.2" />
-                      <rect x={cx - 6} y={armEndY - 3} width="12" height="16" rx="2" fill={isOn ? '#f59e0b' : '#ffffff'} stroke="#111827" strokeWidth="1.5" />
-                      <text x={cx + 12} y={armEndY + 8} fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#0369a1">
+                      <rect x={cx - 5.5} y={armEndY - 7} width="11" height="14" rx="2" fill={isOn ? '#f59e0b' : '#ffffff'} stroke="#111827" strokeWidth="1.4" />
+                      <text x={cx + 11} y={armEndY + 4} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#0369a1">
                         {lum.code} ({lum.watts}W)
                       </text>
                     </g>
@@ -531,6 +598,11 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                         <line x1={cx - 8} y1={cy - 8} x2={cx + 8} y2={cy + 8} stroke="#dc2626" strokeWidth="1.2" />
                         <line x1={cx + 8} y1={cy - 8} x2={cx - 8} y2={cy + 8} stroke="#dc2626" strokeWidth="1.2" />
                       </>
+                    ) : lum.category === 'incandescente' ? (
+                      <>
+                        <circle cx={cx} cy={cy} r="7.5" fill={isOn ? '#fde047' : '#ffffff'} stroke="#b45309" strokeWidth="1.6" />
+                        <circle cx={cx} cy={cy} r="2.8" fill="none" stroke="#b45309" strokeWidth="1.3" />
+                      </>
                     ) : (
                       <>
                         <circle cx={cx} cy={cy} r="8" fill={isOn ? '#fef9c3' : '#ffffff'} stroke="#dc2626" strokeWidth="1.5" />
@@ -538,7 +610,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                         <line x1={cx + 5.5} y1={cy - 5.5} x2={cx - 5.5} y2={cy + 5.5} stroke="#dc2626" strokeWidth="1.2" />
                       </>
                     )}
-                    <text x={cx} y={cy + 19} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#111827">
+                    <text x={cx} y={cy + 18} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="700" fill="#111827">
                       {lum.code} ({lum.watts}W · {lum.switchLabel})
                     </text>
                   </g>
@@ -603,7 +675,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 LÁMINA: IE-02 · PLANTA DE ALUMBRADO ACOTADA
               </text>
               <text x="795" y="826" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fill="#475569">
-                CARGA TOTAL: {totalInstalledW} W (16 LUMINARIAS) · PÁG. 2/3
+                CARGA TOTAL: {totalInstalledW} W ({totalPoints} LUMINARIAS) · PÁG. 2/3
               </text>
             </svg>
           </article>
@@ -700,10 +772,11 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   <line x1="48" y1="112" x2="585" y2="112" stroke="#111827" strokeWidth="2.8" />
 
                   {[
-                    { x: 115, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: '64 W Casa 01', color: '#dc2626' },
-                    { x: 255, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: '66 W Casa 02', color: '#dc2626' },
-                    { x: 395, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: '66 W Casa 03', color: '#dc2626' },
-                    { x: 535, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: '280 W 4 Postes', color: '#0369a1' },
+                    { x: 92, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: `${c1Watts} W Casa 01`, color: '#dc2626' },
+                    { x: 204, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: `${c2Watts} W Casa 02`, color: '#dc2626' },
+                    { x: 316, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: `${c3Watts} W Casa 03`, color: '#dc2626' },
+                    { x: 428, label: 'C-GEN (GE-01)', desc: '220V · 60Hz 1800RPM', wire: '2×4mm² NYY', load: `${leyWatts} W Leyder`, color: '#d97706' },
+                    { x: 545, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: `${apWatts} W ${apLums.length} Postes`, color: '#0369a1' },
                   ].map((br) => (
                     <g key={br.label}>
                       <line x1={br.x} y1="112" x2={br.x} y2="178" stroke={br.color} strokeWidth="1.8" />

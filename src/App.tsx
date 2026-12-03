@@ -23,12 +23,14 @@ import { calculateLumenMethod, LumenCalcInput } from './utils/lumenCalculator';
 import { exportNeighborhoodPdf } from './utils/pdfExporter';
 import { MainMenu } from './components/MainMenu';
 import {
+  EquipmentType,
   NavInputState,
   Neighborhood3D,
   TimeOfDay,
   WorldCameraMode,
 } from './components/Neighborhood3D';
 import { LuminaireInspector } from './components/LuminaireInspector';
+import { EquipmentInspector } from './components/EquipmentInspector';
 import { LumenCalculator } from './components/LumenCalculator';
 import { ElectricalSchematic2D } from './components/ElectricalSchematic2D';
 
@@ -45,7 +47,9 @@ export default function App() {
   const [luminaireStates, setLuminaireStates] = useState<Record<string, boolean>>(
     INITIAL_LUMINAIRE_STATES
   );
+  const [generatorOn, setGeneratorOn] = useState(true);
   const [selectedLuminaire, setSelectedLuminaire] = useState<LuminaireSpec | null>(null);
+  const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [focusTargetRequest, setFocusTargetRequest] = useState<{ id: string; seq: number } | null>(
     null
@@ -202,8 +206,11 @@ export default function App() {
         cameraMode={cameraMode}
         timeOfDay={timeOfDay}
         luminaireStates={luminaireStates}
+        generatorOn={generatorOn}
         selectedLuminaireId={selectedLuminaire?.id ?? null}
+        selectedEquipment={selectedEquipment}
         onSelectLuminaire={(lum) => setSelectedLuminaire(lum)}
+        onSelectEquipment={(eq) => setSelectedEquipment(eq)}
         navInputRef={navInputRef}
         focusTargetRequest={focusTargetRequest}
         resetCameraSeq={resetCameraSeq}
@@ -283,11 +290,23 @@ export default function App() {
           <LuminaireInspector
             luminaire={selectedLuminaire}
             isOn={luminaireStates[selectedLuminaire.id] ?? true}
+            powerCutByGenerator={selectedLuminaire.houseId === 'leyder' && !generatorOn}
             onToggle={toggleSingleLight}
             onFocus={(id) =>
               setFocusTargetRequest((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }))
             }
             onClose={() => setSelectedLuminaire(null)}
+          />
+        </div>
+      )}
+
+      {selectedEquipment && (
+        <div className="pointer-events-auto fixed top-16 right-3 z-30 w-[calc(100vw-24px)] sm:w-auto">
+          <EquipmentInspector
+            equipment={selectedEquipment}
+            generatorOn={generatorOn}
+            onToggleGenerator={() => setGeneratorOn((v) => !v)}
+            onClose={() => setSelectedEquipment(null)}
           />
         </div>
       )}
@@ -363,7 +382,9 @@ export default function App() {
             >
               <Lightbulb className="h-3.5 w-3.5" />
               <span>
-                {activeCount > 0 ? `Apagar Todo (${activeCount}/16)` : 'Prender Todo (0/16)'}
+                {activeCount > 0
+                  ? `Apagar Todo (${activeCount}/${LUMINAIRES.length})`
+                  : `Prender Todo (0/${LUMINAIRES.length})`}
               </span>
             </button>
 

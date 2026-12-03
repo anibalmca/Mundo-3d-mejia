@@ -1,9 +1,9 @@
-export type LuminaireCategory = 'panel' | 'downlight' | 'braquete' | 'vial';
+export type LuminaireCategory = 'panel' | 'downlight' | 'braquete' | 'vial' | 'incandescente';
 
 export interface LuminaireSpec {
   id: string;
   code: string;
-  houseId: 'casa1' | 'casa2' | 'casa3' | 'calle';
+  houseId: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'calle';
   houseLabel: string;
   roomLabel: string;
   name: string;
@@ -26,11 +26,68 @@ export interface LuminaireSpec {
   circuitId: string;
   switchLabel: string;
   switchType: 'simple' | 'doble' | 'conmutacion' | 'fotocelda';
-  position: [number, number, number]; // [x, y, z] in meters
+  position: [number, number, number];
   targetPosition?: [number, number, number];
   lightColorHex: string;
   description: string;
 }
+
+export interface GeneratorSpec {
+  id: string;
+  code: string;
+  name: string;
+  model: string;
+  voltage: string;
+  frequency: string;
+  rpm: string;
+  engineType: string;
+  primePower: string;
+  functionDesc: string;
+  normRef: string;
+  priceSoles: number;
+}
+
+export interface HighVoltageTowerSpec {
+  id: string;
+  code: string;
+  name: string;
+  voltageLevel: string;
+  structureType: string;
+  insulators: string;
+  conductors: string;
+  normRef: string;
+  description: string;
+}
+
+export const GENERATOR_SPEC: GeneratorSpec = {
+  id: 'gen-leyder',
+  code: 'GE-01',
+  name: 'Grupo Electrógeno Diésel Monofásico / Trifásico 10 kVA',
+  model: 'MS-GEN10D-AVR',
+  voltage: '220 V (Monofásico / Trifásico configurable 220V / 380V)',
+  frequency: '60 Hz (Frecuencia nominal estándar del Perú)',
+  rpm: '1800 RPM (1800 revoluciones por minuto · Alternador 4 polos)',
+  engineType:
+    'Motor de combustión interna diésel de 4 tiempos, inyección directa, refrigerado, acoplado a alternador síncrono sin escobillas (brushless) autoexcitado con Regulación Automática de Voltaje (AVR ±1%).',
+  primePower: '8.0 kW / 10 kVA (Factor de Potencia 0.80 - 1.0)',
+  functionDesc:
+    'Suministro autónomo y directo de energía eléctrica mediante acometida cableada hacia el tablero de la vivienda de Leyder, alimentando las cargas de iluminación incandescente interior (220V ~ 60Hz).',
+  normRef: 'CNE - Utilización Sección 090 / NTP-IEC 60034 (Grupos electrógenos y tableros de transferencia)',
+  priceSoles: 14500,
+};
+
+export const HV_TOWER_SPEC: HighVoltageTowerSpec = {
+  id: 'hv-tower',
+  code: 'AT-60/220kV',
+  name: 'Torre Metálica Reticulada de Alta Tensión',
+  voltageLevel: '60 kV / 138 kV / 220 kV (Sistema Eléctrico Interconectado Nacional - SEIN)',
+  structureType: 'Torre autosoportada de celosía en acero galvanizado en caliente (perfiles angulares L)',
+  insulators: 'Cadenas de aisladores de suspensión de vidrio templado / poliméricos (12-16 platos)',
+  conductors: 'Conductores aéreos desnudos de aleación de aluminio (AAAC / ACSR) + cable de guarda superior',
+  normRef: 'Código Nacional de Electricidad - Suministro (CNE-Suministro 2011, Regla 232 y 234 - Distancias mínimas de seguridad)',
+  description:
+    'Estructura metálica reticulada diseñada para el transporte de energía eléctrica en alta tensión a grandes distancias con mínimas pérdidas por efecto Joule (I²R). Eleva la tensión desde las centrales de generación hasta las subestaciones de transformación antes de reducirla a media (10/22.9 kV) y baja tensión (220V) para uso residencial. Sus aisladores aíslan eléctricamente las fases energizadas respecto a la torre puesta a tierra, cumpliendo estrictas distancias de seguridad sobre vías públicas según el CNE-Suministro del Perú.',
+};
 
 export interface HouseDefinition {
   id: 'casa1' | 'casa2' | 'casa3';
@@ -514,7 +571,71 @@ export const LUMINAIRES: LuminaireSpec[] = [
       'Braquete LED exterior compacto de 10W con lente de policarbonato estabilizado contra radiación UV y grado de hermeticidad IP65. Emite 940 lúmenes en blanco cálido de 3000K dirigidos al acceso peatonal de la Casa 03, proporcionando 81 lux seguros para la apertura nocturna de puertas y circulación hacia la vereda. Funciona directamente a 220V 60Hz con supresor de picos integrado y bajo consumo energético mensual.',
   },
 
-  // ALUMBRADO PÚBLICO (4 POSTES)
+  // CASA DE LEYDER (FOCOS INCANDESCENTES)
+  {
+    id: 'leyder-dorm',
+    code: 'LL-INC1',
+    houseId: 'leyder',
+    houseLabel: 'Casa de LEYDER',
+    roomLabel: 'Dormitorio',
+    name: 'Foco Incandescente Clásico 60W (Filamento E27)',
+    model: 'INC-A60-2700K',
+    type: 'Lámpara Incandescente de Filamento de Tungsteno',
+    category: 'incandescente',
+    watts: 60,
+    lumens: 720,
+    kelvin: 2700,
+    kelvinLabel: '2700K (Amarillo Cálido Clásico)',
+    cri: 99,
+    ipIk: 'IP20 / IK02',
+    powerFactor: 1.0,
+    mountingHeightM: 2.4,
+    requiredLux: '100 - 150 lx',
+    achievedLux: 108,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 y CNE-Utilización (Comparativa Eficiencia)',
+    normRef: 'RNE Norma EM.010 — Dormitorios (100-150 lx). Baja eficacia energética (12 lm/W vs >100 lm/W LED); vida útil aprox. 1,000 h.',
+    priceSoles: 4.5,
+    circuitId: 'C-GEN (GE-01)',
+    switchLabel: 'j',
+    switchType: 'simple',
+    position: [-1.05, 2.4, 13.7],
+    lightColorHex: '#ffbe4f',
+    description:
+      'Un foco incandescente es una fuente de luz térmica que genera radiación visible al calentar un filamento de tungsteno hasta ~2800 °C mediante el paso de corriente eléctrica de 220V/60Hz. Con una potencia típica de 60W entrega apenas 720 lúmenes en tonalidad amarilla muy cálida (2700K) e IRC 99, pero presenta muy baja eficiencia energética (12 lm/W) disipando casi 90% en calor frente al LED. Su vida útil promedio es de 1,000 horas y su precio referencial en Perú ronda S/ 4.50.',
+  },
+  {
+    id: 'leyder-bano',
+    code: 'LL-INC2',
+    houseId: 'leyder',
+    houseLabel: 'Casa de LEYDER',
+    roomLabel: 'Baño Básico',
+    name: 'Foco Incandescente Estándar 100W (Filamento E27)',
+    model: 'INC-A100-2700K',
+    type: 'Lámpara Incandescente de Filamento de Tungsteno',
+    category: 'incandescente',
+    watts: 100,
+    lumens: 1340,
+    kelvin: 2700,
+    kelvinLabel: '2700K (Amarillo Cálido Clásico)',
+    cri: 99,
+    ipIk: 'IP20 / IK02',
+    powerFactor: 1.0,
+    mountingHeightM: 2.4,
+    requiredLux: '100 - 150 lx (Baños)',
+    achievedLux: 148,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 y CNE-Utilización (Comparativa Eficiencia)',
+    normRef: 'RNE Norma EM.010 — Servicios higiénicos (100 lx mín.). Consumo elevado (100W para 1340 lm) frente a un Downlight LED de 12W.',
+    priceSoles: 5.5,
+    circuitId: 'C-GEN (GE-01)',
+    switchLabel: 'k',
+    switchType: 'simple',
+    position: [1.35, 2.4, 13.8],
+    lightColorHex: '#ffbe4f',
+    description:
+      'Lámpara incandescente clásica de 100W con ampolla de vidrio y rosca Edison E27 que produce luz por incandescencia de filamento metálico en gas inerte, alimentada desde el grupo electrógeno de Leyder. Emite 1,340 lúmenes en luz amarilla cálida (~2700K) con factor de potencia unitario, pero su eficacia de 13.4 lm/W es casi ocho veces inferior a la tecnología LED exigida para eficiencia energética bajo la Norma EM.010 del RNE y el CNE del Perú. Vida útil de ~1,000 horas y costo referencial de S/ 5.50.',
+  },
+
+  // ALUMBRADO PÚBLICO (5 POSTES)
   {
     id: 'ap-1',
     code: 'AP-1',
@@ -642,6 +763,38 @@ export const LUMINAIRES: LuminaireSpec[] = [
     lightColorHex: '#fff1d6',
     description:
       'Cuarto punto de alumbrado público con luminaria vial LED de 70W y eficiencia de 140 lm/W que cierra el circuito troncal C-AP frente a la Residencia Este. Su temperatura de color de 4000K optimiza la visión mesópica nocturna de conductores y peatones, reduciendo el consumo eléctrico en más de 55% respecto a antiguas lámparas de vapor de sodio de alta presión. Incluye seccionador fusible en caja portafusible dentro del fuste del poste para mantenimiento seguro.',
+  },
+  {
+    id: 'ap-5',
+    code: 'AP-5',
+    houseId: 'calle',
+    houseLabel: 'Alumbrado Público (Frente Casa LEYDER)',
+    roomLabel: 'Vereda Sur / Acceso Casa Leyder',
+    name: 'Luminaria Vial LED 70W Tipo Cobra (Lado Sur)',
+    model: 'MS-VIAL70-DGE',
+    type: 'Reflector / Luminaria Vial LED',
+    category: 'vial',
+    watts: 70,
+    lumens: 9800,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro Vial)',
+    cri: 75,
+    ipIk: 'IP66 / IK09',
+    powerFactor: 0.96,
+    mountingHeightM: 4.95,
+    requiredLux: '10 - 15 lx prom.',
+    achievedLux: 22,
+    normBody: 'Norma Técnica de Alumbrado de Vías Públicas DGE/MEM',
+    normRef: 'Norma Técnica DGE/MEM Alumbrado de Vías Públicas y CNE-Suministro — Iluminación frente a vivienda de Leyder',
+    priceSoles: 680,
+    circuitId: 'C-AP',
+    switchLabel: 'FC',
+    switchType: 'fotocelda',
+    position: [0.0, 4.95, 7.8],
+    targetPosition: [0.0, 0, 5.8],
+    lightColorHex: '#fff1d6',
+    description:
+      'Poste de alumbrado público ubicado estratégicamente en el borde sur de la pista frente a la casa de Leyder, equipado con luminaria vial LED de 70W (9,800 lúmenes, 4000K). Su óptica asimétrica proyecta luz uniforme sobre el carril sur de la calzada asfaltada y el acceso peatonal donde vigila el perro guardián, garantizando 22 lux promedio y protección IP66 / IK09 bajo la Norma Técnica DGE/MEM del Perú.',
   },
 ];
 
