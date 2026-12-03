@@ -1,0 +1,771 @@
+export type LuminaireCategory = 'panel' | 'downlight' | 'braquete' | 'vial';
+
+export interface LuminaireSpec {
+  id: string;
+  code: string;
+  houseId: 'casa1' | 'casa2' | 'casa3' | 'calle';
+  houseLabel: string;
+  roomLabel: string;
+  name: string;
+  model: string;
+  type: string;
+  category: LuminaireCategory;
+  watts: number;
+  lumens: number;
+  kelvin: number;
+  kelvinLabel: string;
+  cri: number;
+  ipIk: string;
+  powerFactor: number;
+  mountingHeightM: number;
+  requiredLux: string;
+  achievedLux: number;
+  normBody: string;
+  normRef: string;
+  priceSoles: number;
+  circuitId: string;
+  switchLabel: string;
+  switchType: 'simple' | 'doble' | 'conmutacion' | 'fotocelda';
+  position: [number, number, number]; // [x, y, z] in meters
+  targetPosition?: [number, number, number];
+  lightColorHex: string;
+  description: string;
+}
+
+export interface HouseDefinition {
+  id: 'casa1' | 'casa2' | 'casa3';
+  name: string;
+  subtitle: string;
+  centerX: number;
+  centerZ: number;
+  width: number;
+  depth: number;
+  wallHeight: number;
+  boardId: string;
+  boardPos: [number, number];
+  doorPos: [number, number];
+  rooms: {
+    id: string;
+    name: string;
+    xMin: number;
+    xMax: number;
+    zMin: number;
+    zMax: number;
+    floorType: 'wood' | 'ceramic' | 'stone';
+  }[];
+  switches: {
+    id: string;
+    label: string;
+    type: 'S' | '2S' | 'S3';
+    x: number;
+    z: number;
+    controls: string[];
+  }[];
+}
+
+export const HOUSES: HouseDefinition[] = [
+  {
+    id: 'casa1',
+    name: 'Casa 01 — Residencia Norte',
+    subtitle: 'Distribución tradicional con tablero TD-1 (220V 60Hz)',
+    centerX: -8.2,
+    centerZ: -2.6,
+    width: 5.2,
+    depth: 5.2,
+    wallHeight: 2.65,
+    boardId: 'TD-1',
+    boardPos: [-8.2, -0.25],
+    doorPos: [-9.4, 0.0],
+    rooms: [
+      { id: 'c1-sala-r', name: 'Sala - Comedor', xMin: -10.8, xMax: -8.1, zMin: -5.2, zMax: 0.0, floorType: 'wood' },
+      { id: 'c1-dorm-r', name: 'Dormitorio', xMin: -8.1, xMax: -5.6, zMin: -5.2, zMax: -2.5, floorType: 'wood' },
+      { id: 'c1-coc-r', name: 'Cocina', xMin: -8.1, xMax: -5.6, zMin: -2.5, zMax: 0.0, floorType: 'ceramic' },
+    ],
+    switches: [
+      { id: 'sw-1a', label: 'a', type: 'S', x: -8.55, z: -0.22, controls: ['c1-sala', 'c1-ext'] },
+      { id: 'sw-1b', label: 'b', type: 'S3', x: -8.0, z: -2.75, controls: ['c1-dorm'] },
+      { id: 'sw-1c', label: 'c', type: 'S', x: -8.0, z: -0.95, controls: ['c1-coc'] },
+    ],
+  },
+  {
+    id: 'casa2',
+    name: 'Casa 02 — Vivienda Central',
+    subtitle: 'Planta invertida con circuito de estudio TD-2',
+    centerX: 0.0,
+    centerZ: -2.6,
+    width: 5.2,
+    depth: 5.2,
+    wallHeight: 2.65,
+    boardId: 'TD-2',
+    boardPos: [0.0, -0.25],
+    doorPos: [1.35, 0.0],
+    rooms: [
+      { id: 'c2-coc-r', name: 'Cocina - Barra', xMin: -2.6, xMax: 0.1, zMin: -5.2, zMax: -2.5, floorType: 'ceramic' },
+      { id: 'c2-dorm-r', name: 'Dormitorio', xMin: -2.6, xMax: 0.1, zMin: -2.5, zMax: 0.0, floorType: 'wood' },
+      { id: 'c2-sala-r', name: 'Sala - Estudio', xMin: 0.1, xMax: 2.6, zMin: -5.2, zMax: 0.0, floorType: 'stone' },
+    ],
+    switches: [
+      { id: 'sw-2a', label: 'd', type: '2S', x: 0.45, z: -0.22, controls: ['c2-sala', 'c2-ext'] },
+      { id: 'sw-2b', label: 'e', type: 'S3', x: 0.0, z: -1.45, controls: ['c2-dorm'] },
+      { id: 'sw-2c', label: 'f', type: 'S', x: 0.0, z: -3.2, controls: ['c2-coc'] },
+    ],
+  },
+  {
+    id: 'casa3',
+    name: 'Casa 03 — Residencia Este',
+    subtitle: 'Concepto abierto frontal con tablero TD-3',
+    centerX: 8.2,
+    centerZ: -2.6,
+    width: 5.2,
+    depth: 5.2,
+    wallHeight: 2.65,
+    boardId: 'TD-3',
+    boardPos: [6.0, -0.25],
+    doorPos: [7.2, 0.0],
+    rooms: [
+      { id: 'c3-dorm-r', name: 'Dormitorio', xMin: 5.6, xMax: 8.2, zMin: -5.2, zMax: -2.5, floorType: 'wood' },
+      { id: 'c3-coc-r', name: 'Cocina', xMin: 8.2, xMax: 10.8, zMin: -5.2, zMax: -2.5, floorType: 'ceramic' },
+      { id: 'c3-sala-r', name: 'Sala - Comedor', xMin: 5.6, xMax: 10.8, zMin: -2.5, zMax: 0.0, floorType: 'stone' },
+    ],
+    switches: [
+      { id: 'sw-3a', label: 'g', type: '2S', x: 6.45, z: -0.22, controls: ['c3-sala', 'c3-ext'] },
+      { id: 'sw-3b', label: 'h', type: 'S3', x: 7.55, z: -2.65, controls: ['c3-dorm'] },
+      { id: 'sw-3c', label: 'i', type: 'S', x: 8.45, z: -2.65, controls: ['c3-coc'] },
+    ],
+  },
+];
+
+export const LUMINAIRES: LuminaireSpec[] = [
+  // CASA 1
+  {
+    id: 'c1-sala',
+    code: 'L1-SC',
+    houseId: 'casa1',
+    houseLabel: 'Casa 01',
+    roomLabel: 'Sala - Comedor',
+    name: 'Panel LED Cuadrado Empotrable 18W',
+    model: 'MS-PNL18C-4K',
+    type: 'Panel LED Empotrable',
+    category: 'panel',
+    watts: 18,
+    lumens: 1800,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro)',
+    cri: 82,
+    ipIk: 'IP40 / IK05',
+    powerFactor: 0.92,
+    mountingHeightM: 2.55,
+    requiredLux: '200 lx mín.',
+    achievedLux: 228,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 Art. 3 — Salas de estar y comedores residenciales (200 lx mínimos sobre plano de 0.80 m)',
+    priceSoles: 48,
+    circuitId: 'C-1',
+    switchLabel: 'a',
+    switchType: 'simple',
+    position: [-9.45, 2.55, -2.55],
+    lightColorHex: '#fff5e4',
+    description:
+      'Luminaria tipo panel LED cuadrado ultrafino de 18W con difusor opalino de policarbonato anti-deslumbramiento (UGR < 19) para empotrar en cielo raso. Opera en la red monofásica peruana de 220V / 60Hz con driver aislado, factor de potencia 0.92 y eficacia de 100 lm/W. Su temperatura neutra de 4000K reproduce fielmente los acabados de madera y garantiza una iluminancia uniforme de 228 lux, superando el mínimo de 200 lux exigido por la Norma EM.010 del Reglamento Nacional de Edificaciones.',
+  },
+  {
+    id: 'c1-dorm',
+    code: 'L1-DO',
+    houseId: 'casa1',
+    houseLabel: 'Casa 01',
+    roomLabel: 'Dormitorio',
+    name: 'Downlight LED Circular Cálido 12W',
+    model: 'MS-DWL12R-3K',
+    type: 'Downlight LED Empotrable',
+    category: 'downlight',
+    watts: 12,
+    lumens: 1150,
+    kelvin: 3000,
+    kelvinLabel: '3000K (Blanco Cálido)',
+    cri: 85,
+    ipIk: 'IP40 / IK05',
+    powerFactor: 0.9,
+    mountingHeightM: 2.55,
+    requiredLux: '100 - 150 lx',
+    achievedLux: 138,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Dormitorios generales (100 a 150 lx) y CNE-Utilización 050-204',
+    priceSoles: 34,
+    circuitId: 'C-1',
+    switchLabel: 'b',
+    switchType: 'conmutacion',
+    position: [-6.85, 2.55, -3.85],
+    lightColorHex: '#ffdfad',
+    description:
+      'Downlight LED circular de 12W con cuerpo disipador de aluminio inyectado y reflector de haz amplio de 110 grados, diseñado para brindar confort visual en dormitorios residenciales. Emite luz blanca cálida de 3000K que favorece el descanso nocturno sin fatiga ocular, manteniendo un índice de reproducción cromática IRC 85. Conectado mediante interruptor de conmutación simple desde ingreso y cabecera, alcanza 138 lux promedio sobre el plano útil cumpliendo estrictamente el rango de 100 a 150 lux de la Norma EM.010.',
+  },
+  {
+    id: 'c1-coc',
+    code: 'L1-CO',
+    houseId: 'casa1',
+    houseLabel: 'Casa 01',
+    roomLabel: 'Cocina',
+    name: 'Panel LED Hermético Adosable 24W',
+    model: 'MS-ADH24-45K',
+    type: 'Panel LED Adosado',
+    category: 'panel',
+    watts: 24,
+    lumens: 2520,
+    kelvin: 4500,
+    kelvinLabel: '4500K (Blanco Día Neutro)',
+    cri: 82,
+    ipIk: 'IP44 / IK07',
+    powerFactor: 0.94,
+    mountingHeightM: 2.55,
+    requiredLux: '200 - 300 lx',
+    achievedLux: 288,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Cocinas y áreas de preparación de alimentos (300 lx en mesada)',
+    priceSoles: 62,
+    circuitId: 'C-1',
+    switchLabel: 'c',
+    switchType: 'simple',
+    position: [-6.85, 2.55, -1.25],
+    lightColorHex: '#f4f8ff',
+    description:
+      'Luminaria LED adosable de 24W con grado de protección IP44 contra vapor de agua y partículas de grasa propias de ambientes de cocina. Su flujo luminoso de 2520 lúmenes a 4500K proporciona alta agudeza visual sobre la encimera de preparación y el lavadero, logrando 288 lux sostenidos. Incorpora protección contra sobretensiones transitorias de hasta 1.5 kV y cableado libre de halógenos (LSOH) conforme a las exigencias del Código Nacional de Electricidad - Utilización del Perú.',
+  },
+  {
+    id: 'c1-ext',
+    code: 'L1-EX',
+    houseId: 'casa1',
+    houseLabel: 'Casa 01',
+    roomLabel: 'Fachada / Ingreso',
+    name: 'Braquete LED Exterior IP65 10W',
+    model: 'MS-BRQ10-IP65',
+    type: 'Braquete Hermético de Pared',
+    category: 'braquete',
+    watts: 10,
+    lumens: 950,
+    kelvin: 3000,
+    kelvinLabel: '3000K (Blanco Cálido)',
+    cri: 80,
+    ipIk: 'IP65 / IK08',
+    powerFactor: 0.91,
+    mountingHeightM: 2.15,
+    requiredLux: '50 - 100 lx',
+    achievedLux: 82,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 y CNE-Utilización Sec. 060',
+    normRef: 'RNE Norma EM.010 y CNE Utilización Sección 060 — Accesos peatonales y pórticos residenciales',
+    priceSoles: 55,
+    circuitId: 'C-1',
+    switchLabel: 'a',
+    switchType: 'simple',
+    position: [-8.55, 2.15, 0.14],
+    lightColorHex: '#ffd79b',
+    description:
+      'Braquete mural LED arquitectónico de 10W con carcasa de aluminio fundido recubierta en pintura electrostática anticorrosiva y sello hermético IP65 resistente a lluvia, llovizna costera y polvo. Proyecta un haz descendente de 950 lúmenes en tono cálido 3000K sobre el umbral de ingreso de la vivienda, asegurando visibilidad nocturna en la puerta y vereda frontal con 82 lux sin generar contaminación lumínica hacia las viviendas vecinas ni deslumbramiento peatonal.',
+  },
+
+  // CASA 2
+  {
+    id: 'c2-sala',
+    code: 'L2-SE',
+    houseId: 'casa2',
+    houseLabel: 'Casa 02',
+    roomLabel: 'Sala - Estudio',
+    name: 'Plafón LED Circular Adosado 20W',
+    model: 'MS-PLF20C-4K',
+    type: 'Plafón LED Adosado',
+    category: 'panel',
+    watts: 20,
+    lumens: 2100,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro)',
+    cri: 84,
+    ipIk: 'IP40 / IK06',
+    powerFactor: 0.93,
+    mountingHeightM: 2.55,
+    requiredLux: '200 - 250 lx',
+    achievedLux: 242,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Salas multifunción y áreas de lectura doméstica (200-300 lx)',
+    priceSoles: 54,
+    circuitId: 'C-2',
+    switchLabel: 'd',
+    switchType: 'doble',
+    position: [1.35, 2.55, -2.55],
+    lightColorHex: '#fff4e3',
+    description:
+      'Plafón LED adosado de 20W diseñado para zonas combinadas de sala y escritorio de estudio en el hogar. Ofrece 2100 lúmenes reales con óptica difusa de 120 grados que elimina sombras duras sobre la mesa de trabajo y el sofá. Con temperatura neutra de 4000K y bajo parpadeo (flicker-free < 3%), protege la vista durante jornadas prolongadas de lectura o cómputo, cumpliendo los 242 lux recomendados por la normativa peruana EM.010 y el criterio de eficiencia energética en W/m².',
+  },
+  {
+    id: 'c2-dorm',
+    code: 'L2-DO',
+    houseId: 'casa2',
+    houseLabel: 'Casa 02',
+    roomLabel: 'Dormitorio',
+    name: 'Downlight LED Empotrable Confort 12W',
+    model: 'MS-DWL12E-3K',
+    type: 'Downlight LED Empotrable',
+    category: 'downlight',
+    watts: 12,
+    lumens: 1120,
+    kelvin: 3000,
+    kelvinLabel: '3000K (Blanco Cálido)',
+    cri: 85,
+    ipIk: 'IP40 / IK05',
+    powerFactor: 0.9,
+    mountingHeightM: 2.55,
+    requiredLux: '100 - 150 lx',
+    achievedLux: 132,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Dormitorios (100-150 lx) con conmutación doble CNE',
+    priceSoles: 36,
+    circuitId: 'C-2',
+    switchLabel: 'e',
+    switchType: 'conmutacion',
+    position: [-1.25, 2.55, -1.25],
+    lightColorHex: '#ffdeaa',
+    description:
+      'Luminaria empotrable tipo Downlight de 12W con aro biselado blanco mate y reflector profundo antideslumbrante ideal para dormitorios compactos. Entrega 1120 lúmenes en tonalidad cálida 3000K con arranque instantáneo sin zumbido electromagnético y vida útil certificada de 30,000 horas L70. Controlada por circuito de conmutación en 220V AC con conductor TW-80 de 2.5 mm², alcanza 132 lux efectivos sobre el plano de trabajo a 0.85 m del nivel de piso terminado.',
+  },
+  {
+    id: 'c2-coc',
+    code: 'L2-CO',
+    houseId: 'casa2',
+    houseLabel: 'Casa 02',
+    roomLabel: 'Cocina - Barra',
+    name: 'Panel LED Rectangular 24W Alto Flujo',
+    model: 'MS-PNL24L-5K',
+    type: 'Panel LED Lineal',
+    category: 'panel',
+    watts: 24,
+    lumens: 2640,
+    kelvin: 5000,
+    kelvinLabel: '5000K (Blanco Frío Limpio)',
+    cri: 83,
+    ipIk: 'IP44 / IK07',
+    powerFactor: 0.94,
+    mountingHeightM: 2.55,
+    requiredLux: '250 - 300 lx',
+    achievedLux: 294,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Cocinas residenciales y barras de comedor diario (300 lx)',
+    priceSoles: 68,
+    circuitId: 'C-2',
+    switchLabel: 'f',
+    switchType: 'simple',
+    position: [-1.25, 2.55, -3.85],
+    lightColorHex: '#f0f6ff',
+    description:
+      'Panel LED rectangular de 24W y 2640 lúmenes en blanco frío de 5000K, optimizado para zonas de cocina con barra americana donde se requiere máxima nitidez cromática para manipular alimentos y utensilios. Su chasis sellado evita el ingreso de humedad o insectos, mientras su fuente conmutada mantiene una distorsión armónica total (THD) menor al 15% según estándares del CNE Perú. Logra 294 lux en la superficie de trabajo cumpliendo holgadamente la Norma EM.010.',
+  },
+  {
+    id: 'c2-ext',
+    code: 'L2-EX',
+    houseId: 'casa2',
+    houseLabel: 'Casa 02',
+    roomLabel: 'Fachada / Ingreso',
+    name: 'Braquete LED Bidireccional IP65 10W',
+    model: 'MS-BRQ10B-65',
+    type: 'Braquete Exterior IP65',
+    category: 'braquete',
+    watts: 10,
+    lumens: 920,
+    kelvin: 3000,
+    kelvinLabel: '3000K (Blanco Cálido)',
+    cri: 80,
+    ipIk: 'IP65 / IK08',
+    powerFactor: 0.91,
+    mountingHeightM: 2.15,
+    requiredLux: '50 - 100 lx',
+    achievedLux: 79,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 y CNE-Utilización',
+    normRef: 'RNE Norma EM.010 y CNE Utilización — Alumbrado exterior de fachada residencial y seguridad',
+    priceSoles: 58,
+    circuitId: 'C-2',
+    switchLabel: 'd',
+    switchType: 'doble',
+    position: [0.45, 2.15, 0.14],
+    lightColorHex: '#ffd79b',
+    description:
+      'Aplique tipo braquete LED exterior de 10W con protección climática IP65 e índice de resistencia a impactos IK08, apto para fachadas expuestas en costa o sierra del Perú. Combina un haz principal hacia el acceso de la vivienda con un baño decorativo suave sobre el muro frontal, aportando 920 lúmenes a 3000K. Alimentado desde el tablero TD-2 mediante interruptor diferencial de 30 mA de alta sensibilidad para garantizar la seguridad contra contactos indirectos.',
+  },
+
+  // CASA 3
+  {
+    id: 'c3-sala',
+    code: 'L3-SC',
+    houseId: 'casa3',
+    houseLabel: 'Casa 03',
+    roomLabel: 'Sala - Comedor Abierta',
+    name: 'Panel LED Circular Gran Formato 20W',
+    model: 'MS-PNL20R-4K',
+    type: 'Panel LED Circular',
+    category: 'panel',
+    watts: 20,
+    lumens: 2150,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro)',
+    cri: 84,
+    ipIk: 'IP40 / IK06',
+    powerFactor: 0.92,
+    mountingHeightM: 2.55,
+    requiredLux: '200 lx mín.',
+    achievedLux: 218,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Salas integradas y comedores (200 lx mínimos)',
+    priceSoles: 52,
+    circuitId: 'C-3',
+    switchLabel: 'g',
+    switchType: 'doble',
+    position: [8.2, 2.55, -1.25],
+    lightColorHex: '#fff4e3',
+    description:
+      'Panel LED circular de gran formato (20W, Ø 240 mm) instalado en la sala-comedor de planta abierta de la Casa 03. Su difusor microprismático reparte 2150 lúmenes de forma homogénea en un ángulo de 120 grados, alcanzando 218 lux en el comedor circular y la zona de estar. Cuenta con certificación energética clase A+, factor de potencia 0.92 y bornera de conexión rápida conforme a la Sección 070 del Código Nacional de Electricidad.',
+  },
+  {
+    id: 'c3-dorm',
+    code: 'L3-DO',
+    houseId: 'casa3',
+    houseLabel: 'Casa 03',
+    roomLabel: 'Dormitorio Principal',
+    name: 'Plafón LED Cálido Confort 12W',
+    model: 'MS-PLF12R-3K',
+    type: 'Plafón LED Residencial',
+    category: 'downlight',
+    watts: 12,
+    lumens: 1180,
+    kelvin: 3000,
+    kelvinLabel: '3000K (Blanco Cálido)',
+    cri: 86,
+    ipIk: 'IP40 / IK05',
+    powerFactor: 0.91,
+    mountingHeightM: 2.55,
+    requiredLux: '100 - 150 lx',
+    achievedLux: 144,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Dormitorios principales (100 a 150 lx)',
+    priceSoles: 39,
+    circuitId: 'C-3',
+    switchLabel: 'h',
+    switchType: 'conmutacion',
+    position: [6.9, 2.55, -3.85],
+    lightColorHex: '#ffdfad',
+    description:
+      'Plafón LED residencial de 12W y 1180 lúmenes con óptica suave de 3000K especialmente calibrada para dormitorios principales. Su elevado índice cromático (IRC 86) realza los tonos naturales de textiles y mobiliario, evitando reflejos molestos desde la cama. Cableado mediante circuito conmutado de tres vías en tubería PVC-P de 20 mm empotrada, logra 144 lux verificados cumpliendo la Norma EM.010 con un consumo específico de apenas 1.77 W/m².',
+  },
+  {
+    id: 'c3-coc',
+    code: 'L3-CO',
+    houseId: 'casa3',
+    houseLabel: 'Casa 03',
+    roomLabel: 'Cocina Integrada',
+    name: 'Panel LED Empotrable Alta Eficacia 24W',
+    model: 'MS-PNL24E-45K',
+    type: 'Panel LED Empotrable',
+    category: 'panel',
+    watts: 24,
+    lumens: 2580,
+    kelvin: 4500,
+    kelvinLabel: '4500K (Blanco Neutro Claro)',
+    cri: 82,
+    ipIk: 'IP44 / IK07',
+    powerFactor: 0.94,
+    mountingHeightM: 2.55,
+    requiredLux: '250 - 300 lx',
+    achievedLux: 291,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 Instalaciones Eléctricas Interiores',
+    normRef: 'RNE Norma EM.010 — Cocinas y reposteros domésticos (200 a 300 lx)',
+    priceSoles: 64,
+    circuitId: 'C-3',
+    switchLabel: 'i',
+    switchType: 'simple',
+    position: [9.5, 2.55, -3.85],
+    lightColorHex: '#f4f8ff',
+    description:
+      'Panel LED empotrable de alta eficacia lumínica (107.5 lm/W, 24W totales) con marco de aluminio anodizado blanco y junta sellada contra polvo y vapores. Aporta 2580 lúmenes en tono neutro claro de 4500K, garantizando 291 lux sobre la zona de cocción y refrigeración para prevenir accidentes domésticos. Protegido desde el tablero TD-3 por un interruptor termomagnético bipolar de 16A y línea de puesta a tierra conectada al pozo a tierra general.',
+  },
+  {
+    id: 'c3-ext',
+    code: 'L3-EX',
+    houseId: 'casa3',
+    houseLabel: 'Casa 03',
+    roomLabel: 'Fachada / Ingreso',
+    name: 'Braquete LED Compacto IP65 10W',
+    model: 'MS-BRQ10C-65',
+    type: 'Braquete Exterior IP65',
+    category: 'braquete',
+    watts: 10,
+    lumens: 940,
+    kelvin: 3000,
+    kelvinLabel: '3000K (Blanco Cálido)',
+    cri: 80,
+    ipIk: 'IP65 / IK08',
+    powerFactor: 0.91,
+    mountingHeightM: 2.15,
+    requiredLux: '50 - 100 lx',
+    achievedLux: 81,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 y CNE-Utilización',
+    normRef: 'RNE Norma EM.010 y CNE Utilización — Iluminación de seguridad en accesos residenciales',
+    priceSoles: 55,
+    circuitId: 'C-3',
+    switchLabel: 'g',
+    switchType: 'doble',
+    position: [6.3, 2.15, 0.14],
+    lightColorHex: '#ffd79b',
+    description:
+      'Braquete LED exterior compacto de 10W con lente de policarbonato estabilizado contra radiación UV y grado de hermeticidad IP65. Emite 940 lúmenes en blanco cálido de 3000K dirigidos al acceso peatonal de la Casa 03, proporcionando 81 lux seguros para la apertura nocturna de puertas y circulación hacia la vereda. Funciona directamente a 220V 60Hz con supresor de picos integrado y bajo consumo energético mensual.',
+  },
+
+  // ALUMBRADO PÚBLICO (4 POSTES)
+  {
+    id: 'ap-1',
+    code: 'AP-1',
+    houseId: 'calle',
+    houseLabel: 'Alumbrado Público',
+    roomLabel: 'Pista Oeste / Vereda N° 1',
+    name: 'Luminaria Vial LED 70W Tipo Cobra',
+    model: 'MS-VIAL70-DGE',
+    type: 'Reflector / Luminaria Vial LED',
+    category: 'vial',
+    watts: 70,
+    lumens: 9800,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro Vial)',
+    cri: 75,
+    ipIk: 'IP66 / IK09',
+    powerFactor: 0.96,
+    mountingHeightM: 4.95,
+    requiredLux: '10 - 15 lx prom.',
+    achievedLux: 21,
+    normBody: 'Norma Técnica de Alumbrado de Vías Públicas DGE/MEM (Tipo V / Residencial S3)',
+    normRef: 'Norma Técnica DGE/MEM "Alumbrado de Vías Públicas en Zonas de Concesión" y CNE Suministro',
+    priceSoles: 680,
+    circuitId: 'C-AP',
+    switchLabel: 'FC',
+    switchType: 'fotocelda',
+    position: [-10.5, 4.95, 3.8],
+    targetPosition: [-10.5, 0, 5.6],
+    lightColorHex: '#fff1d6',
+    description:
+      'Luminaria vial LED de 70W y 140 lm/W (9,800 lúmenes) montada en poste de concreto/acero galvanizado de 5.2 m con brazo pastoral curvo. Posee óptica asimétrica Tipo II Media para calzadas residenciales, carcasa IP66 / IK09 con disipación pasiva por aletas y protección contra sobretensiones de 10 kV. Accionada automáticamente por fotocelda NEMA de 220V desde el circuito C-AP, garantiza 21 lux promedio y uniformidad > 0.40 sobre pista y vereda según la Norma DGE del MEM.',
+  },
+  {
+    id: 'ap-2',
+    code: 'AP-2',
+    houseId: 'calle',
+    houseLabel: 'Alumbrado Público',
+    roomLabel: 'Pista Centro-Oeste',
+    name: 'Luminaria Vial LED 70W Tipo Cobra',
+    model: 'MS-VIAL70-DGE',
+    type: 'Reflector / Luminaria Vial LED',
+    category: 'vial',
+    watts: 70,
+    lumens: 9800,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro Vial)',
+    cri: 75,
+    ipIk: 'IP66 / IK09',
+    powerFactor: 0.96,
+    mountingHeightM: 4.95,
+    requiredLux: '10 - 15 lx prom.',
+    achievedLux: 22,
+    normBody: 'Norma Técnica de Alumbrado de Vías Públicas DGE/MEM',
+    normRef: 'Norma Técnica DGE/MEM Alumbrado de Vías Públicas — Calzadas locales residenciales',
+    priceSoles: 680,
+    circuitId: 'C-AP',
+    switchLabel: 'FC',
+    switchType: 'fotocelda',
+    position: [-3.5, 4.95, 3.8],
+    targetPosition: [-3.5, 0, 5.6],
+    lightColorHex: '#fff1d6',
+    description:
+      'Luminaria vial LED de alumbrado público de 70W instalada con interdistancia de 7.0 m respecto a los postes adyacentes para asegurar solapamiento fotométrico continuo sin zonas oscuras en el paso peatonal. Equipada con matriz de LEDs SMD de alta potencia a 4000K, driver programable de factor de potencia 0.96 y encapsulado hermético IP66. Alimentada por red subterránea en ducto HDPE de 2x4 mm² NYY, logra 22 lux promedio en calzada asfáltica superando el estándar peruano.',
+  },
+  {
+    id: 'ap-3',
+    code: 'AP-3',
+    houseId: 'calle',
+    houseLabel: 'Alumbrado Público',
+    roomLabel: 'Pista Centro-Este',
+    name: 'Luminaria Vial LED 70W Tipo Cobra',
+    model: 'MS-VIAL70-DGE',
+    type: 'Reflector / Luminaria Vial LED',
+    category: 'vial',
+    watts: 70,
+    lumens: 9800,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro Vial)',
+    cri: 75,
+    ipIk: 'IP66 / IK09',
+    powerFactor: 0.96,
+    mountingHeightM: 4.95,
+    requiredLux: '10 - 15 lx prom.',
+    achievedLux: 22,
+    normBody: 'Norma Técnica de Alumbrado de Vías Públicas DGE/MEM',
+    normRef: 'Norma Técnica DGE/MEM Alumbrado de Vías Públicas y RNE EC.010 / EM.010',
+    priceSoles: 680,
+    circuitId: 'C-AP',
+    switchLabel: 'FC',
+    switchType: 'fotocelda',
+    position: [3.5, 4.95, 3.8],
+    targetPosition: [3.5, 0, 5.6],
+    lightColorHex: '#fff1d6',
+    description:
+      'Luminaria vial LED profesional de 70W (9,800 lm) con lente de borosilicato templado y distribución fotométrica de corte estricto (Full Cut-Off) para evitar polución lumínica hacia las ventanas frontales de las casas. Diseñada bajo normativa peruana DGE/MEM para vías residenciales tipo V4, ofrece excelente percepción de contraste sobre el asfalto y sardineles durante la noche. Su sistema de puesta a tierra individual en la base del poste protege al público contra fallas de aislamiento.',
+  },
+  {
+    id: 'ap-4',
+    code: 'AP-4',
+    houseId: 'calle',
+    houseLabel: 'Alumbrado Público',
+    roomLabel: 'Pista Este / Vereda N° 3',
+    name: 'Luminaria Vial LED 70W Tipo Cobra',
+    model: 'MS-VIAL70-DGE',
+    type: 'Reflector / Luminaria Vial LED',
+    category: 'vial',
+    watts: 70,
+    lumens: 9800,
+    kelvin: 4000,
+    kelvinLabel: '4000K (Blanco Neutro Vial)',
+    cri: 75,
+    ipIk: 'IP66 / IK09',
+    powerFactor: 0.96,
+    mountingHeightM: 4.95,
+    requiredLux: '10 - 15 lx prom.',
+    achievedLux: 21,
+    normBody: 'Norma Técnica de Alumbrado de Vías Públicas DGE/MEM',
+    normRef: 'Norma Técnica DGE/MEM Alumbrado de Vías Públicas y Código Nacional de Electricidad',
+    priceSoles: 680,
+    circuitId: 'C-AP',
+    switchLabel: 'FC',
+    switchType: 'fotocelda',
+    position: [10.5, 4.95, 3.8],
+    targetPosition: [10.5, 0, 5.6],
+    lightColorHex: '#fff1d6',
+    description:
+      'Cuarto punto de alumbrado público con luminaria vial LED de 70W y eficiencia de 140 lm/W que cierra el circuito troncal C-AP frente a la Residencia Este. Su temperatura de color de 4000K optimiza la visión mesópica nocturna de conductores y peatones, reduciendo el consumo eléctrico en más de 55% respecto a antiguas lámparas de vapor de sodio de alta presión. Incluye seccionador fusible en caja portafusible dentro del fuste del poste para mantenimiento seguro.',
+  },
+];
+
+export type CalcEnvironmentId = 'sala' | 'dormitorio' | 'cocina' | 'via_publica' | 'personalizado';
+
+export interface RoomStandardPreset {
+  id: CalcEnvironmentId;
+  label: string;
+  requiredLux: number;
+  maxWattsPerSqm: number;
+  defaultMountingHeight: number;
+  maintenanceFactor: number;
+  normArticle: string;
+  recommendedKelvin: string;
+}
+
+export const ROOM_PRESETS: Record<CalcEnvironmentId, RoomStandardPreset> = {
+  sala: {
+    id: 'sala',
+    label: 'Sala / Comedor',
+    requiredLux: 200,
+    maxWattsPerSqm: 10,
+    defaultMountingHeight: 1.9,
+    maintenanceFactor: 0.8,
+    normArticle: 'RNE Norma EM.010 — Salas de estar y comedores (200 lx)',
+    recommendedKelvin: '3500K - 4000K (Blanco Neutro)',
+  },
+  dormitorio: {
+    id: 'dormitorio',
+    label: 'Dormitorio',
+    requiredLux: 150,
+    maxWattsPerSqm: 8,
+    defaultMountingHeight: 1.95,
+    maintenanceFactor: 0.8,
+    normArticle: 'RNE Norma EM.010 — Dormitorios generales (100 - 150 lx)',
+    recommendedKelvin: '3000K (Blanco Cálido)',
+  },
+  cocina: {
+    id: 'cocina',
+    label: 'Cocina',
+    requiredLux: 300,
+    maxWattsPerSqm: 12,
+    defaultMountingHeight: 1.85,
+    maintenanceFactor: 0.75,
+    normArticle: 'RNE Norma EM.010 — Cocinas y mesadas (300 lx)',
+    recommendedKelvin: '4000K - 5000K (Blanco Neutro / Día)',
+  },
+  via_publica: {
+    id: 'via_publica',
+    label: 'Vía Pública',
+    requiredLux: 20,
+    maxWattsPerSqm: 3.5,
+    defaultMountingHeight: 6.0,
+    maintenanceFactor: 0.7,
+    normArticle: 'Norma Técnica DGE/MEM — Alumbrado de Vías Públicas (15 - 20 lx)',
+    recommendedKelvin: '4000K (Blanco Neutro Vial)',
+  },
+  personalizado: {
+    id: 'personalizado',
+    label: 'Personalizado',
+    requiredLux: 250,
+    maxWattsPerSqm: 12,
+    defaultMountingHeight: 2.2,
+    maintenanceFactor: 0.8,
+    normArticle: 'Configuración personalizada según RNE EM.010 / CNE Perú',
+    recommendedKelvin: '4000K (Configurable)',
+  },
+};
+
+export interface FixturePreset {
+  id: 'empotrable' | 'adosada' | 'colgante' | 'reflector';
+  label: string;
+  lumensPerUnit: number;
+  wattsPerUnit: number;
+  priceSoles: number;
+  kelvin: number;
+  baseUtilization: number;
+  maxSpacingRatio: number;
+  modelName: string;
+}
+
+export const FIXTURE_PRESETS: Record<FixturePreset['id'], FixturePreset> = {
+  empotrable: {
+    id: 'empotrable',
+    label: 'Empotrable (Panel / Downlight LED)',
+    lumensPerUnit: 1800,
+    wattsPerUnit: 18,
+    priceSoles: 48,
+    kelvin: 4000,
+    baseUtilization: 0.68,
+    maxSpacingRatio: 1.35,
+    modelName: 'Panel LED Empotrable 18W',
+  },
+  adosada: {
+    id: 'adosada',
+    label: 'Adosada (Plafón / Hermética LED)',
+    lumensPerUnit: 2400,
+    wattsPerUnit: 24,
+    priceSoles: 62,
+    kelvin: 4000,
+    baseUtilization: 0.64,
+    maxSpacingRatio: 1.4,
+    modelName: 'Plafón LED Adosado 24W',
+  },
+  colgante: {
+    id: 'colgante',
+    label: 'Colgante (Campana / Pendular LED)',
+    lumensPerUnit: 3200,
+    wattsPerUnit: 30,
+    priceSoles: 95,
+    kelvin: 3500,
+    baseUtilization: 0.6,
+    maxSpacingRatio: 1.25,
+    modelName: 'Luminaria Colgante LED 30W',
+  },
+  reflector: {
+    id: 'reflector',
+    label: 'Reflector / Luminaria Vial LED',
+    lumensPerUnit: 9800,
+    wattsPerUnit: 70,
+    priceSoles: 680,
+    kelvin: 4000,
+    baseUtilization: 0.56,
+    maxSpacingRatio: 1.8,
+    modelName: 'Luminaria Vial / Reflector LED 70W',
+  },
+};

@@ -1,0 +1,262 @@
+import { jsPDF } from 'jspdf';
+import { LUMINAIRES } from '../data/lightingData';
+import { LumenCalcResult } from './lumenCalculator';
+
+function rasterizeSvgToPng(svgEl: SVGSVGElement, width: number, height: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const serializer = new XMLSerializer();
+    let svgString = serializer.serializeToString(svgEl);
+    if (!svgString.includes('xmlns="http://www.w3.org/2000/svg"')) {
+      svgString = svgString.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+
+    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error('No 2D context'));
+        return;
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
+  });
+}
+
+export async function exportNeighborhoodPdf(
+  planSvg: SVGSVGElement | null,
+  unifilarSvg: SVGSVGElement | null,
+  calcResult: LumenCalcResult
+): Promise<void> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth(); // 297mm
+  const pageH = doc.internal.pageSize.getHeight(); // 210mm
+
+  // ================= PÁGINA 1: CARÁTULA / MEMORIA DESCRIPTIVA Y CUADRO DE DEMANDA =================
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.6);
+  doc.rect(10, 10, pageW - 20, pageH - 20);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(185, 28, 28);
+  doc.text('EXPEDIENTE TÉCNICO DE INSTALACIONES ELÉCTRICAS E ILUMINACIÓN — PÁGINA 1 DE 3', 16, 20);
+
+  doc.setFontSize(22);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Mundo 3D Mejía SAC', 16, 30);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'Memoria Descriptiva, Cuadro General de Cargas y Cumplimiento Normativo (CNE / RNE EM.010 / DGE-MEM)',
+    16,
+    37
+  );
+
+  doc.setDrawColor(15, 23, 42);
+  doc.rect(pageW - 72, 16, 56, 22);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('LÁMINA: IE-01 / MD-01', pageW - 69, 22);
+  doc.setFont('helvetica', 'normal');
+  doc.text('SISTEMA: 220 V ~ 60 Hz 1F', pageW - 69, 28);
+  doc.text('PUESTA A TIERRA: R < 25 Ohm', pageW - 69, 34);
+
+  doc.line(16, 42, pageW - 16, 42);
+
+  // Memoria descriptiva & Normativa
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.rect(16, 47, 128, 56, 'FD');
+  doc.rect(150, 47, 131, 56, 'FD');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('1. MEMORIA DESCRIPTIVA DEL PROYECTO', 20, 54);
+  doc.text('2. NORMATIVA TÉCNICA APLICADA (PERÚ)', 154, 54);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.3);
+  doc.setTextColor(51, 65, 85);
+  const descLines = doc.splitTextToSize(
+    'El proyecto Mundo 3D Mejía SAC comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de un conjunto residencial compuesto por 3 viviendas unifamiliares (5.20m x 5.20m cada una) y su red de alumbrado público vial LED sobre calzada asfaltada y veredas. Cada vivienda dispone de tablero de distribución (TD-1, TD-2, TD-3) alimentado desde el Tablero General (TG) con interruptores termomagnéticos y diferenciales de 30 mA.',
+    120
+  );
+  doc.text(descLines, 20, 61);
+
+  const normLines = doc.splitTextToSize(
+    '• CNE - Utilización (Perú): Circuitos derivados de alumbrado en conductor 2x2.5 mm² TW-80 mínimo, caída de tensión <= 2.5% y sistema de puesta a tierra (Sec. 060).\n• RNE Norma EM.010 Instalaciones Eléctricas Interiores: Iluminancias mínimas (Dormitorios 100-150 lx, Salas 200 lx, Cocinas 200-300 lx).\n• Norma Técnica DGE/MEM Alumbrado de Vías Públicas: Iluminancia promedio 10-15 lx y uniformidad >= 0.40 con luminarias viales LED de 70W.',
+    123
+  );
+  doc.text(normLines, 154, 61);
+
+  // Cuadro de demanda
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('3. RESUMEN GENERAL DE CARGAS Y CUADRO DE DEMANDA MÁXIMA (TG — 220V / 60Hz)', 16, 113);
+
+  const cHeaders = ['Circuito', 'Descripción', 'Pts.', 'Pot. Inst.', 'F.D.', 'Máx. Dem.', 'In (A)', 'Protección / Conductor CNE'];
+  const cXs = [16, 40, 114, 126, 146, 160, 182, 200];
+  let cy = 120;
+  doc.setFillColor(15, 23, 42);
+  doc.rect(16, cy - 4.5, pageW - 32, 7, 'F');
+  doc.setFontSize(8);
+  doc.setTextColor(255, 255, 255);
+  cHeaders.forEach((h, i) => doc.text(h, cXs[i] + 1.5, cy));
+
+  const cRows = [
+    ['C-1 (TD-1)', 'Alumbrado Interior + Ingreso Casa 01', '4', '64 W', '1.00', '64 W', '0.32 A', '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
+    ['C-2 (TD-2)', 'Alumbrado Interior + Ingreso Casa 02', '4', '66 W', '1.00', '66 W', '0.33 A', '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
+    ['C-3 (TD-3)', 'Alumbrado Interior + Ingreso Casa 03', '4', '66 W', '1.00', '66 W', '0.33 A', '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
+    ['C-AP (Vial)', 'Alumbrado Público Vial 4 Postes LED', '4', '280 W', '1.00', '280 W', '1.33 A', '2x20A + Fotocelda · 2x4.0mm2 NYY+T'],
+  ];
+
+  cy += 7;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  cRows.forEach((r, idx) => {
+    if (idx % 2 === 1) {
+      doc.setFillColor(248, 250, 252);
+      doc.rect(16, cy - 4.5, pageW - 32, 7, 'F');
+    }
+    doc.setTextColor(15, 23, 42);
+    r.forEach((val, i) => doc.text(val, cXs[i] + 1.5, cy));
+    cy += 7;
+  });
+
+  doc.setFillColor(226, 232, 240);
+  doc.rect(16, cy - 4.5, pageW - 32, 7.5, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.text('TOTAL GENERAL BARRIO (ITM GENERAL 2x40A)', 17.5, cy);
+  doc.text('16', cXs[2] + 1.5, cy);
+  doc.text('476 W', cXs[3] + 1.5, cy);
+  doc.text('1.00', cXs[4] + 1.5, cy);
+  doc.text('476 W', cXs[5] + 1.5, cy);
+  doc.text('2.30 A', cXs[6] + 1.5, cy);
+  doc.text('Acometida 2x10mm2 NHX-90 + Pozo a Tierra', cXs[7] + 1.5, cy);
+
+  // ================= PÁGINA 2: PLANO ARQUITECTÓNICO Y DISTRIBUCIÓN 2D ACOTADA =================
+  if (planSvg) {
+    doc.addPage('a4', 'landscape');
+    try {
+      const pngData = await rasterizeSvgToPng(planSvg, 2360, 1720);
+      const margin = 7;
+      const maxW = pageW - margin * 2;
+      const maxH = pageH - margin * 2;
+      const ratio = 1180 / 860;
+      let imgW = maxW;
+      let imgH = imgW / ratio;
+      if (imgH > maxH) {
+        imgH = maxH;
+        imgW = imgH * ratio;
+      }
+      doc.addImage(pngData, 'PNG', (pageW - imgW) / 2, (pageH - imgH) / 2, imgW, imgH);
+    } catch {
+      doc.setFont('helvetica', 'bold');
+      doc.text('Plano Eléctrico 2D Acotado - Mundo 3D Mejía SAC', 16, 20);
+    }
+  }
+
+  // ================= PÁGINA 3: CUADRO DETALLADO LUMINARIA POR LUMINARIA + UNIFILAR + MEMORIA CÁLCULO =================
+  doc.addPage('a4', 'landscape');
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.5);
+  doc.rect(8, 8, pageW - 16, pageH - 16);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(185, 28, 28);
+  doc.text('PÁGINA 3 DE 3 — CUADRO DETALLADO DE LUMINARIAS, UNIFILAR Y MEMORIA DE CÁLCULO', 13, 15);
+  doc.setFontSize(12);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Especificación Técnica Luminaria por Luminaria — Mundo 3D Mejía SAC', 13, 21);
+
+  const headers = ['Cód.', 'Ubicación', 'Modelo / Tipo', 'Pot.', 'Flujo', 'Mont.', 'IP/IK · FP', 'Lux Calc.', 'Normativa'];
+  const colXs = [13, 27, 68, 128, 141, 158, 173, 206, 226];
+  let y = 28;
+  doc.setFillColor(15, 23, 42);
+  doc.rect(13, y - 4, pageW - 26, 6, 'F');
+  doc.setFontSize(7.4);
+  doc.setTextColor(255, 255, 255);
+  headers.forEach((h, i) => doc.text(h, colXs[i] + 1, y));
+
+  y += 5.4;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.1);
+  LUMINAIRES.forEach((lum, idx) => {
+    if (idx % 2 === 0) {
+      doc.setFillColor(248, 250, 252);
+      doc.rect(13, y - 3.6, pageW - 26, 5.2, 'F');
+    }
+    doc.setTextColor(15, 23, 42);
+    const row = [
+      lum.code,
+      `${lum.houseLabel} · ${lum.roomLabel}`.slice(0, 24),
+      `${lum.model} (${lum.type})`.slice(0, 34),
+      `${lum.watts}W`,
+      `${lum.lumens}lm`,
+      `${lum.mountingHeightM.toFixed(2)}m`,
+      `${lum.ipIk} · ${lum.powerFactor.toFixed(2)}`,
+      `${lum.achievedLux} lx`,
+      `${lum.category === 'vial' ? 'DGE/MEM' : 'EM.010'} (${lum.requiredLux})`,
+    ];
+    row.forEach((cell, i) => doc.text(cell, colXs[i] + 1, y));
+    y += 5.2;
+  });
+
+  // Lower half of Page 3: Unifilar SVG (left) + Memoria de Cálculo (right)
+  const lowerY = y + 4;
+  if (unifilarSvg) {
+    try {
+      const uniPng = await rasterizeSvgToPng(unifilarSvg, 1280, 490);
+      doc.addImage(uniPng, 'PNG', 13, lowerY, 156, 60);
+    } catch {
+      // ignore
+    }
+  }
+
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(148, 163, 184);
+  doc.rect(173, lowerY, pageW - 186, 60, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('MEMORIA DE CÁLCULO (CALCULADORA LUMÍNICA)', 177, lowerY + 6);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  const calcLines = [
+    `Dimensiones: ${calcResult.input.length} m × ${calcResult.input.width} m (S = ${calcResult.areaSqm} m²)`,
+    `Altura de montaje útil (h): ${calcResult.mountingHeight} m`,
+    `Índice del local (K): ${calcResult.roomIndexK}  |  Fu = ${calcResult.utilizationFactor}  |  Fm = ${calcResult.maintenanceFactor}`,
+    `Flujo luminoso total requerido (PhiT): ${calcResult.totalLumensRequired.toLocaleString('es-PE')} lm`,
+    `Luminaria: ${calcResult.lumensPerUnit} lm/u · Malla ${calcResult.cols}×${calcResult.rows} = ${calcResult.finalCount} und.`,
+    `Iluminancia lograda: ${calcResult.achievedLux} lx (Obj: ${calcResult.requiredLux} lx)`,
+    `Carga: ${calcResult.totalWatts} W (${calcResult.powerDensity} W/m²) · ITM ${calcResult.recommendedBreakerAmps}A · ${calcResult.wireGaugeMm2}`,
+    `Norma: ${calcResult.normArticle}`,
+  ];
+  calcLines.forEach((line, idx) => {
+    doc.text(line, 177, lowerY + 13 + idx * 5.8);
+  });
+
+  doc.save('Expediente_Electrico_Mundo_3D_Mejia_SAC.pdf');
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Simulador de Iluminación y Normativa Eléctrica - Perú",
+  "description": "Simulador educativo 3D interactivo, calculadora luminotécnica por método de los lúmenes y visor de planos eléctricos normalizados bajo el Código Nacional de Electricidad (CNE-Utilización) y Norma EM.010 del RNE del Perú.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
