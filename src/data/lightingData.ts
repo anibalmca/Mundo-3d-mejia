@@ -3,7 +3,7 @@ export type LuminaireCategory = 'panel' | 'downlight' | 'braquete' | 'vial' | 'i
 export interface LuminaireSpec {
   id: string;
   code: string;
-  houseId: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'calle';
+  houseId: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'galpon' | 'calle';
   houseLabel: string;
   roomLabel: string;
   name: string;
@@ -189,6 +189,109 @@ export const HOUSES: HouseDefinition[] = [
       { id: 'sw-3b', label: 'h', type: 'S3', x: 7.55, z: -2.65, controls: ['c3-dorm'] },
       { id: 'sw-3c', label: 'i', type: 'S', x: 8.45, z: -2.65, controls: ['c3-coc'] },
     ],
+  },
+];
+
+export interface BuildingSpec {
+  id: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'galpon';
+  name: string;
+  subtitle: string;
+  widthM: number;
+  lengthM: number;
+  wallHeightM: number;
+  ridgeHeightM?: number;
+  areaSqm: number;
+  roomsSummary: string;
+  lightingSystem: string;
+  installedPowerW: number;
+  voltageSystem: string;
+  luxNormative: string;
+  normRef: string;
+  bounds: { xMin: number; xMax: number; zMin: number; zMax: number };
+}
+
+export const BUILDINGS: BuildingSpec[] = [
+  {
+    id: 'casa1',
+    name: 'Vivienda 1 — Residencia Norte',
+    subtitle: 'Vivienda unifamiliar de un piso en corte arquitectónico (Lote Oeste)',
+    widthM: 5.2,
+    lengthM: 5.2,
+    wallHeightM: 2.65,
+    areaSqm: 27.04,
+    roomsSummary: 'Sala - Comedor, Dormitorio, Cocina y Pórtico de Ingreso',
+    lightingSystem: 'Iluminación LED (Paneles empotrables/adosados 18W-24W, Downlight 12W y Braquete IP65 10W)',
+    installedPowerW: 64,
+    voltageSystem: '220 V ~ 60 Hz Monofásico (Tablero TD-1)',
+    luxNormative: 'Dormitorio 138 lx (100-150 lx) · Sala 228 lx (≥200 lx) · Cocina 288 lx (200-300 lx)',
+    normRef: 'RNE Norma EM.010 / Código Nacional de Electricidad - Utilización',
+    bounds: { xMin: -10.8, xMax: -5.6, zMin: -5.2, zMax: 0.0 },
+  },
+  {
+    id: 'casa2',
+    name: 'Vivienda 2 — Vivienda Central',
+    subtitle: 'Vivienda unifamiliar de planta invertida en corte arquitectónico (Lote Central)',
+    widthM: 5.2,
+    lengthM: 5.2,
+    wallHeightM: 2.65,
+    areaSqm: 27.04,
+    roomsSummary: 'Sala - Estudio, Dormitorio, Cocina con Barra Americana e Ingreso',
+    lightingSystem: 'Iluminación LED (Plafón 20W, Downlight 12W, Panel lineal 24W y Braquete IP65 10W)',
+    installedPowerW: 66,
+    voltageSystem: '220 V ~ 60 Hz Monofásico (Tablero TD-2)',
+    luxNormative: 'Dormitorio 132 lx (100-150 lx) · Sala-Estudio 242 lx (≥200 lx) · Cocina 294 lx (250-300 lx)',
+    normRef: 'RNE Norma EM.010 / Código Nacional de Electricidad - Utilización',
+    bounds: { xMin: -2.6, xMax: 2.6, zMin: -5.2, zMax: 0.0 },
+  },
+  {
+    id: 'casa3',
+    name: 'Vivienda 3 — Residencia Este',
+    subtitle: 'Vivienda unifamiliar de concepto abierto en corte arquitectónico (Lote Este)',
+    widthM: 5.2,
+    lengthM: 5.2,
+    wallHeightM: 2.65,
+    areaSqm: 27.04,
+    roomsSummary: 'Sala - Comedor Abierta, Dormitorio Principal, Cocina Integrada y Acceso',
+    lightingSystem: 'Iluminación LED (Panel circular 20W, Plafón cálido 12W, Panel 24W y Braquete IP65 10W)',
+    installedPowerW: 66,
+    voltageSystem: '220 V ~ 60 Hz Monofásico (Tablero TD-3)',
+    luxNormative: 'Dormitorio 144 lx (100-150 lx) · Sala 218 lx (≥200 lx) · Cocina 291 lx (250-300 lx)',
+    normRef: 'RNE Norma EM.010 / Código Nacional de Electricidad - Utilización',
+    bounds: { xMin: 5.6, xMax: 10.8, zMin: -5.2, zMax: 0.0 },
+  },
+  {
+    id: 'leyder',
+    name: 'Vivienda Rural Techo Calamina',
+    subtitle: 'Casa individual con cobertura a dos aguas en calamina metálica corrugada y alimentación autónoma GE-01',
+    widthM: 4.8,
+    lengthM: 4.8,
+    wallHeightM: 2.55,
+    ridgeHeightM: 3.8,
+    areaSqm: 23.04,
+    roomsSummary: 'Dormitorio con cama y Baño básico (inodoro y lavamanos)',
+    lightingSystem: 'Iluminación Incandescente Clásica (1 foco 60W + 1 foco 100W filamento 2700K)',
+    installedPowerW: 160,
+    voltageSystem: '220 V ~ 60 Hz (Alimentación directa desde Grupo Electrógeno GE-01)',
+    luxNormative: 'Dormitorio 108 lx (100-150 lx) · Baño 148 lx (≥100 lx mín.)',
+    normRef: 'RNE Norma EM.010 / CNE - Utilización (Comparativa térmica vs. LED)',
+    bounds: { xMin: -2.4, xMax: 2.4, zMin: 11.4, zMax: 16.2 },
+  },
+  {
+    id: 'galpon',
+    name: 'Galpón Avícola (Gran Corral de Pollos)',
+    subtitle: 'Infraestructura pecuaria cercada con nidos, comederos y calefacción/iluminación incandescente',
+    widthM: 20.0,
+    lengthM: 20.0,
+    wallHeightM: 2.8,
+    ridgeHeightM: 4.2,
+    areaSqm: 400.0,
+    roomsSummary: 'Corral perimetral con malla, hileras de nidos/cajones de crianza, comederos y zona de aves',
+    lightingSystem: 'Iluminación y calefacción Incandescente Avícola (6 focos de filamento 150W · 2700K)',
+    installedPowerW: 900,
+    voltageSystem: '220 V ~ 60 Hz Monofásico (Circuito dedicado C-AV)',
+    luxNormative: '20 - 50 lx promedio en crianza avícola + confort térmico focalizado (RNE EM.010 / CNE)',
+    normRef: 'CNE - Utilización Sección 120 / RNE Norma EM.010 (Instalaciones agropecuarias y ambientes húmedos)',
+    bounds: { xMin: -10.0, xMax: 10.0, zMin: 21.5, zMax: 41.5 },
   },
 ];
 
@@ -632,8 +735,48 @@ export const LUMINAIRES: LuminaireSpec[] = [
     position: [1.35, 2.4, 13.8],
     lightColorHex: '#ffbe4f',
     description:
-      'Lámpara incandescente clásica de 100W con ampolla de vidrio y rosca Edison E27 que produce luz por incandescencia de filamento metálico en gas inerte, alimentada desde el grupo electrógeno de Leyder. Emite 1,340 lúmenes en luz amarilla cálida (~2700K) con factor de potencia unitario, pero su eficacia de 13.4 lm/W es casi ocho veces inferior a la tecnología LED exigida para eficiencia energética bajo la Norma EM.010 del RNE y el CNE del Perú. Vida útil de ~1,000 horas y costo referencial de S/ 5.50.',
+      'Lámpara incandescente clásica de 100W con ampolla de vidrio y rosca Edison E27 que produce luz por incandescencia de filamento metálico en gas inerte, alimentada desde el grupo electrógeno. Emite 1,340 lúmenes en luz amarilla cálida (~2700K) con factor de potencia unitario, pero su eficacia de 13.4 lm/W es casi ocho veces inferior a la tecnología LED exigida para eficiencia energética bajo la Norma EM.010 del RNE y el CNE del Perú. Vida útil de ~1,000 horas y costo referencial de S/ 5.50.',
   },
+
+  // GALPÓN AVÍCOLA / CORRAL DE POLLOS (6 FOCOS INCANDESCENTES DE CRIANZA)
+  ...[
+    { id: 'av-inc1', code: 'AV-INC1', row: 'Fila Oeste - Ingreso', pos: [-4.5, 2.95, 25.5] as [number, number, number] },
+    { id: 'av-inc2', code: 'AV-INC2', row: 'Fila Este - Ingreso', pos: [4.5, 2.95, 25.5] as [number, number, number] },
+    { id: 'av-inc3', code: 'AV-INC3', row: 'Fila Oeste - Zona Central', pos: [-4.5, 2.95, 31.5] as [number, number, number] },
+    { id: 'av-inc4', code: 'AV-INC4', row: 'Fila Este - Zona Central', pos: [4.5, 2.95, 31.5] as [number, number, number] },
+    { id: 'av-inc5', code: 'AV-INC5', row: 'Fila Oeste - Fondo Nidos', pos: [-4.5, 2.95, 37.5] as [number, number, number] },
+    { id: 'av-inc6', code: 'AV-INC6', row: 'Fila Este - Fondo Nidos', pos: [4.5, 2.95, 37.5] as [number, number, number] },
+  ].map((item) => ({
+    id: item.id,
+    code: item.code,
+    houseId: 'galpon' as const,
+    houseLabel: 'Galpón Avícola',
+    roomLabel: item.row,
+    name: 'Foco Incandescente para Crianza Avícola 150W',
+    model: 'AV-INC150-2700K',
+    type: 'Foco incandescente para crianza avícola',
+    category: 'incandescente' as const,
+    watts: 150,
+    lumens: 2150,
+    kelvin: 2700,
+    kelvinLabel: '2700K (Luz Cálida Amarilla / Naranja)',
+    cri: 99,
+    ipIk: 'IP44 (Portalámpara porcelana)',
+    powerFactor: 1.0,
+    mountingHeightM: 2.95,
+    requiredLux: '20 - 50 lx (Avícola)',
+    achievedLux: 42,
+    normBody: 'Código Nacional de Electricidad - Utilización (CNE Sec. 120) y RNE Norma EM.010',
+    normRef: 'CNE - Utilización / Norma EM.010 — Circuitos para granjas y criaderos con protección diferencial 30 mA y cable resistente a humedad',
+    priceSoles: 14.0,
+    circuitId: 'C-AV',
+    switchLabel: 'av',
+    switchType: 'simple' as const,
+    position: item.pos,
+    lightColorHex: '#ffaa3b',
+    description:
+      'Foco incandescente de 150 W (rango típico avícola de 100W a 150W) especialmente utilizado en galpones y corrales de pollos por su doble función térmica y lumínica. Con temperatura de color cálida (~2700K) y flujo de 2,150 lúmenes, irradia calor infrarrojo hacia nidos y comederos para regular la temperatura corporal de las aves y estimular su alimentación sin estrés visual. Instalado con socket de porcelana en circuito dedicado 220V/60Hz bajo CNE y RNE EM.010 del Perú.',
+  })),
 
   // ALUMBRADO PÚBLICO (5 POSTES)
   {

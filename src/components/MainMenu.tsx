@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   ExternalLink,
 } from 'lucide-react';
+import { LUMINAIRES } from '../data/lightingData';
 
 interface MainMenuProps {
   onEnterExplore: () => void;
@@ -43,7 +44,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       {/* Top Bar Contract (3 zones) */}
       <header className="relative z-10 mx-auto w-full max-w-6xl px-6 py-5 flex items-center justify-between gap-8 border-b border-slate-800/80">
         <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-          Mundo 3D Mejía SAC
+          Presentación de planos eléctricos
         </span>
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
           <button
@@ -96,7 +97,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white leading-[1.1]"
               style={{ textWrap: 'balance' }}
             >
-              Mundo 3D Mejía SAC
+              Presentación de planos eléctricos
             </h1>
 
             <p className="max-w-2xl text-base text-slate-300 leading-relaxed">
@@ -170,7 +171,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <h2 className="font-display text-base font-semibold text-white">
                 Alcance Técnico del Barrio 3D
               </h2>
-              <span className="font-mono text-xs text-slate-400 tabular-nums">16 Luminarias</span>
+              <span className="font-mono text-xs text-slate-400 tabular-nums">
+                {LUMINAIRES.length} Luminarias
+              </span>
             </div>
 
             <div className="space-y-4 text-sm">

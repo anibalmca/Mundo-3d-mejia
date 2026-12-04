@@ -18,7 +18,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { LUMINAIRES, LuminaireSpec } from './data/lightingData';
+import { BuildingSpec, LUMINAIRES, LuminaireSpec } from './data/lightingData';
 import { calculateLumenMethod, LumenCalcInput } from './utils/lumenCalculator';
 import { exportNeighborhoodPdf } from './utils/pdfExporter';
 import { MainMenu } from './components/MainMenu';
@@ -31,6 +31,7 @@ import {
 } from './components/Neighborhood3D';
 import { LuminaireInspector } from './components/LuminaireInspector';
 import { EquipmentInspector } from './components/EquipmentInspector';
+import { BuildingInspector } from './components/BuildingInspector';
 import { LumenCalculator } from './components/LumenCalculator';
 import { ElectricalSchematic2D } from './components/ElectricalSchematic2D';
 
@@ -50,6 +51,7 @@ export default function App() {
   const [generatorOn, setGeneratorOn] = useState(true);
   const [selectedLuminaire, setSelectedLuminaire] = useState<LuminaireSpec | null>(null);
   const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType | null>(null);
+  const [selectedBuilding, setSelectedBuilding] = useState<BuildingSpec | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [focusTargetRequest, setFocusTargetRequest] = useState<{ id: string; seq: number } | null>(
     null
@@ -143,7 +145,7 @@ export default function App() {
             className="inline-flex items-center gap-2 font-display text-base font-bold text-white hover:text-amber-400 transition-colors whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Mundo 3D Mejía SAC</span>
+            <span>Presentación de planos eléctricos</span>
           </button>
 
           <nav className="flex items-center gap-4 text-xs sm:text-sm font-medium text-slate-300">
@@ -209,8 +211,10 @@ export default function App() {
         generatorOn={generatorOn}
         selectedLuminaireId={selectedLuminaire?.id ?? null}
         selectedEquipment={selectedEquipment}
+        selectedBuildingId={selectedBuilding?.id ?? null}
         onSelectLuminaire={(lum) => setSelectedLuminaire(lum)}
         onSelectEquipment={(eq) => setSelectedEquipment(eq)}
+        onSelectBuilding={(bld) => setSelectedBuilding(bld)}
         navInputRef={navInputRef}
         focusTargetRequest={focusTargetRequest}
         resetCameraSeq={resetCameraSeq}
@@ -279,8 +283,8 @@ export default function App() {
         <div className="pointer-events-auto hidden xl:flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2 text-xs text-slate-300">
           <span>
             {cameraMode === 'explore'
-              ? 'Arrastra para mirar · WASD / Flechas para mover · Rueda para zoom · Clic en luminaria'
-              : 'Arrastra para rotar · Rueda / Pellizco para zoom · Clic en luminaria o poste'}
+              ? 'Arrastra para mirar · WASD / Flechas para mover · Rueda para zoom · Clic en foco, equipo o vivienda'
+              : 'Arrastra para rotar · Rueda / Pellizco para zoom · Clic en luminaria, equipo o vivienda'}
           </span>
         </div>
       </header>
@@ -307,6 +311,15 @@ export default function App() {
             generatorOn={generatorOn}
             onToggleGenerator={() => setGeneratorOn((v) => !v)}
             onClose={() => setSelectedEquipment(null)}
+          />
+        </div>
+      )}
+
+      {selectedBuilding && (
+        <div className="pointer-events-auto fixed top-16 right-3 z-30 w-[calc(100vw-24px)] sm:w-auto">
+          <BuildingInspector
+            building={selectedBuilding}
+            onClose={() => setSelectedBuilding(null)}
           />
         </div>
       )}

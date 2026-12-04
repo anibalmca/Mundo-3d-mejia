@@ -58,7 +58,7 @@ export async function exportNeighborhoodPdf(
 
   doc.setFontSize(22);
   doc.setTextColor(15, 23, 42);
-  doc.text('Mundo 3D Mejía SAC', 16, 30);
+  doc.text('Presentación de planos eléctricos', 16, 30);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10.5);
@@ -97,7 +97,7 @@ export async function exportNeighborhoodPdf(
   doc.setFontSize(8.3);
   doc.setTextColor(51, 65, 85);
   const descLines = doc.splitTextToSize(
-    'El proyecto Mundo 3D Mejía SAC comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de un conjunto residencial compuesto por 3 viviendas unifamiliares (5.20m x 5.20m cada una) y su red de alumbrado público vial LED sobre calzada asfaltada y veredas. Cada vivienda dispone de tablero de distribución (TD-1, TD-2, TD-3) alimentado desde el Tablero General (TG) con interruptores termomagnéticos y diferenciales de 30 mA.',
+    'El proyecto Presentación de planos eléctricos (Colaboraciones Mejía / Leyder) comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de 3 viviendas unifamiliares (5.20m x 5.20m), vivienda techo calamina (4.80m x 4.80m) respaldada por grupo electrógeno GE-01, galpón avícola de crianza (20.00m x 20.00m) y alumbrado público vial LED.',
     120
   );
   doc.text(descLines, 20, 61);
@@ -127,36 +127,39 @@ export async function exportNeighborhoodPdf(
   const c2W = LUMINAIRES.filter((l) => l.houseId === 'casa2').reduce((s, l) => s + l.watts, 0);
   const c3W = LUMINAIRES.filter((l) => l.houseId === 'casa3').reduce((s, l) => s + l.watts, 0);
   const leyW = LUMINAIRES.filter((l) => l.houseId === 'leyder').reduce((s, l) => s + l.watts, 0);
+  const avList = LUMINAIRES.filter((l) => l.houseId === 'galpon');
+  const avW = avList.reduce((s, l) => s + l.watts, 0);
   const apList = LUMINAIRES.filter((l) => l.houseId === 'calle');
   const apW = apList.reduce((s, l) => s + l.watts, 0);
-  const totalW = c1W + c2W + c3W + leyW + apW;
-  const totalAmps = (totalW / (220 * 0.94)).toFixed(2);
+  const totalW = c1W + c2W + c3W + leyW + avW + apW;
+  const totalAmps = (totalW / (220 * 0.96)).toFixed(2);
 
   const cRows = [
     ['C-1 (TD-1)', 'Alumbrado Interior + Ingreso Casa 01', '4', `${c1W} W`, '1.00', `${c1W} W`, `${(c1W / (220 * 0.92)).toFixed(2)} A`, '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
     ['C-2 (TD-2)', 'Alumbrado Interior + Ingreso Casa 02', '4', `${c2W} W`, '1.00', `${c2W} W`, `${(c2W / (220 * 0.92)).toFixed(2)} A`, '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
     ['C-3 (TD-3)', 'Alumbrado Interior + Ingreso Casa 03', '4', `${c3W} W`, '1.00', `${c3W} W`, `${(c3W / (220 * 0.92)).toFixed(2)} A`, '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
-    ['C-GEN (GE-01)', 'Casa de LEYDER (Incandescentes / Grupo)', '2', `${leyW} W`, '1.00', `${leyW} W`, `${(leyW / 220).toFixed(2)} A`, '2x15A + AVR 1800 RPM · 2x4mm2 NYY'],
+    ['C-GEN (GE-01)', 'Vivienda Calamina (Incandescentes / Grupo)', '2', `${leyW} W`, '1.00', `${leyW} W`, `${(leyW / 220).toFixed(2)} A`, '2x15A + AVR 1800 RPM · 2x4mm2 NYY'],
+    ['C-AV (T-AV)', `Galpón Avícola (${avList.length} Incandescentes 150W)`, `${avList.length}`, `${avW} W`, '1.00', `${avW} W`, `${(avW / 220).toFixed(2)} A`, '2x20A + ID 30mA · 2x4.0mm2 NYY+T'],
     ['C-AP (Vial)', `Alumbrado Público Vial ${apList.length} Postes LED`, `${apList.length}`, `${apW} W`, '1.00', `${apW} W`, `${(apW / (220 * 0.96)).toFixed(2)} A`, '2x20A + Fotocelda · 2x4.0mm2 NYY+T'],
   ];
 
-  cy += 7;
+  cy += 6.5;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
   cRows.forEach((r, idx) => {
     if (idx % 2 === 1) {
       doc.setFillColor(248, 250, 252);
-      doc.rect(16, cy - 4.5, pageW - 32, 7, 'F');
+      doc.rect(16, cy - 4.2, pageW - 32, 6.5, 'F');
     }
     doc.setTextColor(15, 23, 42);
     r.forEach((val, i) => doc.text(val, cXs[i] + 1.5, cy));
-    cy += 7;
+    cy += 6.5;
   });
 
   doc.setFillColor(226, 232, 240);
-  doc.rect(16, cy - 4.5, pageW - 32, 7.5, 'F');
+  doc.rect(16, cy - 4.2, pageW - 32, 7.2, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.text('TOTAL GENERAL BARRIO (ITM GENERAL 2x40A)', 17.5, cy);
+  doc.text('TOTAL GENERAL CONJUNTO (ITM GENERAL 2x40A)', 17.5, cy);
   doc.text(`${LUMINAIRES.length}`, cXs[2] + 1.5, cy);
   doc.text(`${totalW} W`, cXs[3] + 1.5, cy);
   doc.text('1.00', cXs[4] + 1.5, cy);
@@ -182,7 +185,7 @@ export async function exportNeighborhoodPdf(
       doc.addImage(pngData, 'PNG', (pageW - imgW) / 2, (pageH - imgH) / 2, imgW, imgH);
     } catch {
       doc.setFont('helvetica', 'bold');
-      doc.text('Plano Eléctrico 2D Acotado - Mundo 3D Mejía SAC', 16, 20);
+      doc.text('Plano Eléctrico 2D Acotado - Presentación de planos eléctricos', 16, 20);
     }
   }
 
@@ -195,27 +198,27 @@ export async function exportNeighborhoodPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(185, 28, 28);
-  doc.text('PÁGINA 3 DE 3 — CUADRO DETALLADO DE LUMINARIAS, UNIFILAR Y MEMORIA DE CÁLCULO', 13, 15);
-  doc.setFontSize(12);
+  doc.text('PÁGINA 3 DE 3 — CUADRO DETALLADO DE LUMINARIAS, UNIFILAR Y MEMORIA DE CÁLCULO', 13, 14.5);
+  doc.setFontSize(11.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('Especificación Técnica Luminaria por Luminaria — Mundo 3D Mejía SAC', 13, 21);
+  doc.text('Especificación Técnica Luminaria por Luminaria — Presentación de planos eléctricos', 13, 20);
 
   const headers = ['Cód.', 'Ubicación', 'Modelo / Tipo', 'Pot.', 'Flujo', 'Mont.', 'IP/IK · FP', 'Lux Calc.', 'Normativa'];
-  const colXs = [13, 27, 68, 128, 141, 158, 173, 206, 226];
-  let y = 28;
+  const colXs = [13, 28, 69, 128, 141, 158, 173, 206, 226];
+  let y = 26.5;
   doc.setFillColor(15, 23, 42);
-  doc.rect(13, y - 4, pageW - 26, 6, 'F');
-  doc.setFontSize(7.4);
+  doc.rect(13, y - 3.6, pageW - 26, 5.2, 'F');
+  doc.setFontSize(7.1);
   doc.setTextColor(255, 255, 255);
   headers.forEach((h, i) => doc.text(h, colXs[i] + 1, y));
 
-  y += 5.0;
+  y += 4.3;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.9);
+  doc.setFontSize(6.3);
   LUMINAIRES.forEach((lum, idx) => {
     if (idx % 2 === 0) {
       doc.setFillColor(248, 250, 252);
-      doc.rect(13, y - 3.3, pageW - 26, 4.55, 'F');
+      doc.rect(13, y - 2.75, pageW - 26, 3.7, 'F');
     }
     doc.setTextColor(15, 23, 42);
     const row = [
@@ -230,11 +233,11 @@ export async function exportNeighborhoodPdf(
       `${lum.category === 'vial' ? 'DGE/MEM' : 'EM.010'} (${lum.requiredLux})`.slice(0, 26),
     ];
     row.forEach((cell, i) => doc.text(cell, colXs[i] + 1, y));
-    y += 4.55;
+    y += 3.7;
   });
 
   // Lower half of Page 3: Unifilar SVG (left) + Memoria de Cálculo (right)
-  const lowerY = y + 3.5;
+  const lowerY = y + 3.0;
   if (unifilarSvg) {
     try {
       const uniPng = await rasterizeSvgToPng(unifilarSvg, 1280, 490);

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { HOUSES, LUMINAIRES, LuminaireSpec } from '../data/lightingData';
+import { BUILDINGS, BuildingSpec, HOUSES, LUMINAIRES, LuminaireSpec } from '../data/lightingData';
 
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 export type WorldCameraMode = 'explore' | 'scan';
@@ -27,8 +27,10 @@ interface Neighborhood3DProps {
   generatorOn: boolean;
   selectedLuminaireId: string | null;
   selectedEquipment: EquipmentType | null;
+  selectedBuildingId: string | null;
   onSelectLuminaire: (luminaire: LuminaireSpec | null) => void;
   onSelectEquipment: (equipment: EquipmentType | null) => void;
+  onSelectBuilding: (building: BuildingSpec | null) => void;
   navInputRef: React.MutableRefObject<NavInputState>;
   focusTargetRequest: { id: string; seq: number } | null;
   resetCameraSeq: number;
@@ -516,7 +518,95 @@ function createSidewalkTextures(maxAniso: number): {
   return { map, bump };
 }
 
-// Monumental 3D Extruded "MEJÍA SAC" architectural skyline sign
+function createPoultryBeddingTextures(maxAniso: number): {
+  map: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+} {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = 512;
+  bCanvas.height = 512;
+  const bCtx = bCanvas.getContext('2d')!;
+
+  ctx.fillStyle = '#9a7b4f';
+  ctx.fillRect(0, 0, 512, 512);
+  bCtx.fillStyle = '#707070';
+  bCtx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 4200; i++) {
+    const x = (i * 83) % 512;
+    const y = (i * 151 + Math.floor(i / 6) * 19) % 512;
+    const ang = (i * 0.73) % Math.PI;
+    const len = 6 + (i % 9);
+    const tone = i % 3;
+    ctx.strokeStyle = tone === 0 ? '#c9a66b' : tone === 1 ? '#b08b50' : '#735733';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    ctx.stroke();
+
+    const bv = 100 + ((i * 29) % 120);
+    bCtx.strokeStyle = `rgb(${bv},${bv},${bv})`;
+    bCtx.lineWidth = 1.5;
+    bCtx.beginPath();
+    bCtx.moveTo(x, y);
+    bCtx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+    bCtx.stroke();
+  }
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(8, 8);
+  map.anisotropy = maxAniso;
+
+  const bump = new THREE.CanvasTexture(bCanvas);
+  bump.wrapS = THREE.RepeatWrapping;
+  bump.wrapT = THREE.RepeatWrapping;
+  bump.repeat.set(8, 8);
+  bump.anisotropy = maxAniso;
+
+  return { map, bump };
+}
+
+function createWireMeshTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 128);
+
+  ctx.strokeStyle = 'rgba(203, 213, 225, 0.88)';
+  ctx.lineWidth = 3;
+  const step = 32;
+  for (let i = -128; i <= 256; i += step) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 128, 128);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(i + 128, 0);
+    ctx.lineTo(i, 128);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 2);
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+// Monumental 2-line 3D Extruded Sign: "Colaboraciones Mejía" / "Leyder"
 function buildMonumentalBrandSign(): {
   group: THREE.Group;
   backGlowMat: THREE.MeshStandardMaterial;
@@ -539,454 +629,897 @@ function buildMonumentalBrandSign(): {
     return s;
   };
 
-  const glyphs: { shapes: THREE.Shape[]; width: number }[] = [
-    // M
-    {
-      width: 2.15,
-      shapes: [
-        makeShape([
-          [0, 0],
-          [0.44, 0],
-          [0.44, 1.85],
-          [1.07, 0.85],
-          [1.7, 1.85],
-          [1.7, 0],
-          [2.15, 0],
-          [2.15, 2.8],
-          [1.66, 2.8],
-          [1.07, 1.68],
-          [0.48, 2.8],
-          [0, 2.8],
-        ]),
-      ],
-    },
-    // E
-    {
-      width: 1.65,
-      shapes: [
-        makeShape([
-          [0, 0],
-          [1.65, 0],
-          [1.65, 0.44],
-          [0.45, 0.44],
-          [0.45, 1.18],
-          [1.42, 1.18],
-          [1.42, 1.62],
-          [0.45, 1.62],
-          [0.45, 2.36],
-          [1.65, 2.36],
-          [1.65, 2.8],
-          [0, 2.8],
-        ]),
-      ],
-    },
-    // J
-    {
-      width: 1.55,
-      shapes: [
-        makeShape([
-          [0, 0.36],
-          [0.3, 0],
-          [1.26, 0],
-          [1.55, 0.36],
-          [1.55, 2.8],
-          [1.1, 2.8],
-          [1.1, 0.45],
-          [0.44, 0.45],
-          [0.44, 0.88],
-          [0, 0.88],
-        ]),
-      ],
-    },
-    // Í (stem + acute accent)
-    {
-      width: 0.72,
-      shapes: [
-        makeShape([
-          [0.12, 0],
-          [0.58, 0],
-          [0.58, 2.8],
-          [0.12, 2.8],
-        ]),
-        makeShape([
-          [0.2, 3.02],
-          [0.54, 3.02],
-          [0.82, 3.48],
-          [0.42, 3.48],
-        ]),
-      ],
-    },
-    // A
-    {
-      width: 1.9,
-      shapes: [
-        makeShape(
-          [
-            [0, 0],
-            [0.46, 0],
-            [0.64, 0.62],
-            [1.26, 0.62],
-            [1.44, 0],
-            [1.9, 0],
-            [1.2, 2.8],
-            [0.7, 2.8],
-          ],
-          [
-            [0.74, 1.05],
-            [0.95, 2.15],
-            [1.16, 1.05],
-          ]
-        ),
-      ],
-    },
-    // Space
-    { width: 1.05, shapes: [] },
-    // S
-    {
-      width: 1.7,
-      shapes: [
-        makeShape([
-          [0, 0.35],
-          [0.28, 0],
-          [1.42, 0],
-          [1.7, 0.35],
-          [1.7, 1.24],
-          [1.42, 1.58],
-          [0.44, 1.58],
-          [0.44, 2.36],
-          [1.26, 2.36],
-          [1.26, 2.04],
-          [1.7, 2.04],
-          [1.7, 2.45],
-          [1.42, 2.8],
-          [0.28, 2.8],
-          [0, 2.45],
-          [0, 1.52],
-          [0.28, 1.18],
-          [1.26, 1.18],
-          [1.26, 0.44],
-          [0.44, 0.44],
-          [0.44, 0.78],
-          [0, 0.78],
-        ]),
-      ],
-    },
-    // A
-    {
-      width: 1.9,
-      shapes: [
-        makeShape(
-          [
-            [0, 0],
-            [0.46, 0],
-            [0.64, 0.62],
-            [1.26, 0.62],
-            [1.44, 0],
-            [1.9, 0],
-            [1.2, 2.8],
-            [0.7, 2.8],
-          ],
-          [
-            [0.74, 1.05],
-            [0.95, 2.15],
-            [1.16, 1.05],
-          ]
-        ),
-      ],
-    },
-    // C
-    {
-      width: 1.65,
-      shapes: [
-        makeShape([
-          [0, 0.35],
-          [0.3, 0],
-          [1.38, 0],
-          [1.65, 0.35],
-          [1.65, 0.82],
-          [1.2, 0.82],
-          [1.2, 0.44],
-          [0.44, 0.44],
-          [0.44, 2.36],
-          [1.2, 2.36],
-          [1.2, 1.98],
-          [1.65, 1.98],
-          [1.65, 2.45],
-          [1.38, 2.8],
-          [0.3, 2.8],
-          [0, 2.45],
-        ]),
-      ],
-    },
-  ];
+  type GlyphDef = { width: number; shapes: THREE.Shape[] };
 
-  const gap = 0.5;
-  const totalWidth = glyphs.reduce((acc, g) => acc + g.width, 0) + gap * (glyphs.length - 1);
+  const getGlyph = (ch: string): GlyphDef => {
+    switch (ch) {
+      case ' ':
+        return { width: 0.42, shapes: [] };
+      case 'C':
+        return {
+          width: 0.82,
+          shapes: [
+            makeShape([
+              [0.08, 0],
+              [0.74, 0],
+              [0.82, 0.12],
+              [0.82, 0.3],
+              [0.6, 0.3],
+              [0.6, 0.18],
+              [0.24, 0.18],
+              [0.24, 0.82],
+              [0.6, 0.82],
+              [0.6, 0.7],
+              [0.82, 0.7],
+              [0.82, 0.88],
+              [0.74, 1.0],
+              [0.08, 1.0],
+              [0, 0.88],
+              [0, 0.12],
+            ]),
+          ],
+        };
+      case 'M':
+        return {
+          width: 0.98,
+          shapes: [
+            makeShape([
+              [0, 0],
+              [0.2, 0],
+              [0.2, 0.66],
+              [0.49, 0.3],
+              [0.78, 0.66],
+              [0.78, 0],
+              [0.98, 0],
+              [0.98, 1.0],
+              [0.76, 1.0],
+              [0.49, 0.62],
+              [0.22, 1.0],
+              [0, 1.0],
+            ]),
+          ],
+        };
+      case 'L':
+        return {
+          width: 0.74,
+          shapes: [
+            makeShape([
+              [0, 0],
+              [0.74, 0],
+              [0.74, 0.2],
+              [0.22, 0.2],
+              [0.22, 1.0],
+              [0, 1.0],
+            ]),
+          ],
+        };
+      case 'a':
+        return {
+          width: 0.68,
+          shapes: [
+            makeShape(
+              [
+                [0.08, 0],
+                [0.68, 0],
+                [0.68, 0.64],
+                [0.58, 0.72],
+                [0.1, 0.72],
+                [0.1, 0.55],
+                [0.48, 0.55],
+                [0.48, 0.42],
+                [0.08, 0.42],
+                [0, 0.34],
+                [0, 0.08],
+              ],
+              [
+                [0.18, 0.15],
+                [0.48, 0.15],
+                [0.48, 0.28],
+                [0.18, 0.28],
+              ]
+            ),
+          ],
+        };
+      case 'b':
+        return {
+          width: 0.68,
+          shapes: [
+            makeShape(
+              [
+                [0, 0],
+                [0.58, 0],
+                [0.68, 0.1],
+                [0.68, 0.62],
+                [0.58, 0.72],
+                [0.2, 0.72],
+                [0.2, 1.0],
+                [0, 1.0],
+              ],
+              [
+                [0.2, 0.16],
+                [0.48, 0.16],
+                [0.48, 0.56],
+                [0.2, 0.56],
+              ]
+            ),
+          ],
+        };
+      case 'c':
+        return {
+          width: 0.62,
+          shapes: [
+            makeShape([
+              [0.08, 0],
+              [0.62, 0],
+              [0.62, 0.17],
+              [0.2, 0.17],
+              [0.2, 0.55],
+              [0.62, 0.55],
+              [0.62, 0.72],
+              [0.08, 0.72],
+              [0, 0.62],
+              [0, 0.1],
+            ]),
+          ],
+        };
+      case 'd':
+        return {
+          width: 0.68,
+          shapes: [
+            makeShape(
+              [
+                [0.1, 0],
+                [0.68, 0],
+                [0.68, 1.0],
+                [0.48, 1.0],
+                [0.48, 0.72],
+                [0.1, 0.72],
+                [0, 0.62],
+                [0, 0.1],
+              ],
+              [
+                [0.2, 0.16],
+                [0.48, 0.16],
+                [0.48, 0.56],
+                [0.2, 0.56],
+              ]
+            ),
+          ],
+        };
+      case 'e':
+        return {
+          width: 0.66,
+          shapes: [
+            makeShape(
+              [
+                [0.08, 0],
+                [0.64, 0],
+                [0.64, 0.16],
+                [0.2, 0.16],
+                [0.2, 0.3],
+                [0.66, 0.3],
+                [0.66, 0.62],
+                [0.56, 0.72],
+                [0.08, 0.72],
+                [0, 0.62],
+                [0, 0.1],
+              ],
+              [
+                [0.2, 0.44],
+                [0.48, 0.44],
+                [0.48, 0.56],
+                [0.2, 0.56],
+              ]
+            ),
+          ],
+        };
+      case 'i':
+        return {
+          width: 0.24,
+          shapes: [
+            makeShape([
+              [0.02, 0],
+              [0.22, 0],
+              [0.22, 0.72],
+              [0.02, 0.72],
+            ]),
+            makeShape([
+              [0.02, 0.82],
+              [0.22, 0.82],
+              [0.22, 1.0],
+              [0.02, 1.0],
+            ]),
+          ],
+        };
+      case 'í':
+        return {
+          width: 0.28,
+          shapes: [
+            makeShape([
+              [0.04, 0],
+              [0.24, 0],
+              [0.24, 0.72],
+              [0.04, 0.72],
+            ]),
+            makeShape([
+              [0.06, 0.82],
+              [0.22, 0.82],
+              [0.34, 1.02],
+              [0.16, 1.02],
+            ]),
+          ],
+        };
+      case 'j':
+        return {
+          width: 0.34,
+          shapes: [
+            makeShape([
+              [0, -0.14],
+              [0.28, -0.14],
+              [0.34, -0.06],
+              [0.34, 0.72],
+              [0.14, 0.72],
+              [0.14, 0.03],
+              [0, 0.03],
+            ]),
+            makeShape([
+              [0.14, 0.82],
+              [0.34, 0.82],
+              [0.34, 1.0],
+              [0.14, 1.0],
+            ]),
+          ],
+        };
+      case 'l':
+        return {
+          width: 0.24,
+          shapes: [
+            makeShape([
+              [0.02, 0],
+              [0.22, 0],
+              [0.22, 1.0],
+              [0.02, 1.0],
+            ]),
+          ],
+        };
+      case 'n':
+        return {
+          width: 0.66,
+          shapes: [
+            makeShape([
+              [0, 0],
+              [0.2, 0],
+              [0.2, 0.54],
+              [0.46, 0.54],
+              [0.46, 0],
+              [0.66, 0],
+              [0.66, 0.62],
+              [0.56, 0.72],
+              [0, 0.72],
+            ]),
+          ],
+        };
+      case 'o':
+        return {
+          width: 0.68,
+          shapes: [
+            makeShape(
+              [
+                [0.08, 0],
+                [0.6, 0],
+                [0.68, 0.1],
+                [0.68, 0.62],
+                [0.6, 0.72],
+                [0.08, 0.72],
+                [0, 0.62],
+                [0, 0.1],
+              ],
+              [
+                [0.2, 0.16],
+                [0.48, 0.16],
+                [0.48, 0.56],
+                [0.2, 0.56],
+              ]
+            ),
+          ],
+        };
+      case 'ó':
+        return {
+          width: 0.68,
+          shapes: [
+            makeShape(
+              [
+                [0.08, 0],
+                [0.6, 0],
+                [0.68, 0.1],
+                [0.68, 0.62],
+                [0.6, 0.72],
+                [0.08, 0.72],
+                [0, 0.62],
+                [0, 0.1],
+              ],
+              [
+                [0.2, 0.16],
+                [0.48, 0.16],
+                [0.48, 0.56],
+                [0.2, 0.56],
+              ]
+            ),
+            makeShape([
+              [0.26, 0.8],
+              [0.42, 0.8],
+              [0.56, 0.98],
+              [0.38, 0.98],
+            ]),
+          ],
+        };
+      case 'r':
+        return {
+          width: 0.52,
+          shapes: [
+            makeShape([
+              [0, 0],
+              [0.2, 0],
+              [0.2, 0.54],
+              [0.52, 0.54],
+              [0.52, 0.72],
+              [0, 0.72],
+            ]),
+          ],
+        };
+      case 's':
+        return {
+          width: 0.62,
+          shapes: [
+            makeShape([
+              [0, 0.08],
+              [0.08, 0],
+              [0.54, 0],
+              [0.62, 0.08],
+              [0.62, 0.34],
+              [0.54, 0.42],
+              [0.2, 0.42],
+              [0.2, 0.56],
+              [0.44, 0.56],
+              [0.44, 0.49],
+              [0.62, 0.49],
+              [0.62, 0.64],
+              [0.54, 0.72],
+              [0.08, 0.72],
+              [0, 0.64],
+              [0, 0.36],
+              [0.08, 0.28],
+              [0.42, 0.28],
+              [0.42, 0.16],
+              [0.18, 0.16],
+              [0.18, 0.23],
+              [0, 0.23],
+            ]),
+          ],
+        };
+      case 'y':
+        return {
+          width: 0.66,
+          shapes: [
+            makeShape([
+              [0.06, -0.14],
+              [0.3, -0.14],
+              [0.66, 0.72],
+              [0.46, 0.72],
+              [0.32, 0.3],
+              [0.18, 0.72],
+              [0, 0.72],
+              [0.22, 0.14],
+              [0.16, 0.02],
+              [0.06, 0.02],
+            ]),
+          ],
+        };
+      default:
+        return { width: 0.5, shapes: [] };
+    }
+  };
+
+  const line1Text = 'Colaboraciones Mejía';
+  const line2Text = 'Leyder';
+  const line1Scale = 1.65;
+  const line2Scale = 2.0;
+  const gap1 = 0.22;
+  const gap2 = 0.28;
+
+  const measureLine = (text: string, scale: number, gap: number) => {
+    const glyphs = Array.from(text).map((ch) => getGlyph(ch));
+    const width = glyphs.reduce((sum, g) => sum + g.width * scale, 0) + gap * Math.max(0, glyphs.length - 1);
+    return { glyphs, width };
+  };
+
+  const line1 = measureLine(line1Text, line1Scale, gap1);
+  const line2 = measureLine(line2Text, line2Scale, gap2);
+  const frameWidth = Math.max(line1.width, line2.width) + 3.2;
 
   const plinthMat = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    roughness: 0.8,
-    metalness: 0.15,
+    color: 0x1e293b,
+    roughness: 0.75,
+    metalness: 0.22,
   });
   const plinthTrimMat = new THREE.MeshStandardMaterial({
     color: 0x94a3b8,
     roughness: 0.35,
-    metalness: 0.75,
+    metalness: 0.78,
   });
 
-  // Solid architectural base plinth grounded at y=0
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(totalWidth + 3.0, 0.85, 1.6), plinthMat);
-  plinth.position.set(0, 0.425, 0);
+  // Grounded monument plinth + twin vertical structural pillars framing the two lines
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(frameWidth, 0.9, 1.6), plinthMat);
+  plinth.position.set(0, 0.45, 0);
   plinth.receiveShadow = true;
   plinth.castShadow = true;
   group.add(plinth);
 
-  const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(totalWidth + 3.2, 0.12, 1.74), plinthTrimMat);
-  plinthCap.position.set(0, 0.91, 0);
+  const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(frameWidth + 0.25, 0.12, 1.74), plinthTrimMat);
+  plinthCap.position.set(0, 0.96, 0);
   group.add(plinthCap);
 
-  // Architectural brushed metal face + warm amber backlit side/halo material
+  [-frameWidth / 2 + 0.65, frameWidth / 2 - 0.65].forEach((px) => {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.2, 0.52), plinthMat);
+    pillar.position.set(px, 3.45, -0.25);
+    pillar.castShadow = true;
+    group.add(pillar);
+  });
+
+  // Horizontal mounting beams supporting Line 1 (upper) and Line 2 (lower)
+  const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(frameWidth - 0.9, 0.22, 0.28), plinthTrimMat);
+  lowerBeam.position.set(0, 1.95, -0.24);
+  group.add(lowerBeam);
+
+  const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(frameWidth - 0.9, 0.22, 0.28), plinthTrimMat);
+  upperBeam.position.set(0, 4.55, -0.24);
+  group.add(upperBeam);
+
   const frontFaceMat = new THREE.MeshStandardMaterial({
-    color: 0xf1f5f9,
+    color: 0xf8fafc,
     metalness: 0.78,
-    roughness: 0.24,
+    roughness: 0.22,
     emissive: new THREE.Color(0xf59e0b),
-    emissiveIntensity: 0.18,
+    emissiveIntensity: 0.2,
   });
 
   const backGlowMat = new THREE.MeshStandardMaterial({
     color: 0x1e293b,
-    metalness: 0.5,
-    roughness: 0.35,
+    metalness: 0.48,
+    roughness: 0.32,
     emissive: new THREE.Color(0xf59e0b),
-    emissiveIntensity: 0.55,
+    emissiveIntensity: 0.6,
   });
 
   const extrudeOpts: THREE.ExtrudeGeometryOptions = {
-    depth: 0.65,
+    depth: 0.56,
     bevelEnabled: true,
-    bevelThickness: 0.06,
-    bevelSize: 0.05,
+    bevelThickness: 0.045,
+    bevelSize: 0.035,
     bevelSegments: 2,
-    curveSegments: 8,
+    curveSegments: 6,
   };
 
-  let cursorX = -totalWidth / 2;
-  glyphs.forEach((g) => {
-    g.shapes.forEach((shape) => {
-      const geo = new THREE.ExtrudeGeometry(shape, extrudeOpts);
-      const mesh = new THREE.Mesh(geo, [frontFaceMat, backGlowMat]);
-      mesh.position.set(cursorX, 0.98, -0.32);
-      mesh.castShadow = true;
-      group.add(mesh);
+  const placeLine = (
+    line: { glyphs: GlyphDef[]; width: number },
+    scale: number,
+    gap: number,
+    baseY: number
+  ) => {
+    let cx = -line.width / 2;
+    line.glyphs.forEach((g) => {
+      g.shapes.forEach((shape) => {
+        const geo = new THREE.ExtrudeGeometry(shape, extrudeOpts);
+        geo.scale(scale, scale, 1);
+        const mesh = new THREE.Mesh(geo, [frontFaceMat, backGlowMat]);
+        mesh.position.set(cx, baseY, -0.24);
+        mesh.castShadow = true;
+        group.add(mesh);
+      });
+      cx += g.width * scale + gap;
     });
-    cursorX += g.width + gap;
-  });
+  };
 
-  // Subtle architectural uplight bar along the plinth top
-  const glowStrip = new THREE.Mesh(
-    new THREE.BoxGeometry(totalWidth + 1.2, 0.04, 0.12),
-    backGlowMat
-  );
-  glowStrip.position.set(0, 0.98, 0.52);
+  // Top line: "Colaboraciones Mejía" | Bottom line: "Leyder"
+  placeLine(line1, line1Scale, gap1, 3.85);
+  placeLine(line2, line2Scale, gap2, 1.38);
+
+  const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(frameWidth - 0.8, 0.05, 0.14), backGlowMat);
+  glowStrip.position.set(0, 1.04, 0.56);
   group.add(glowStrip);
 
   return { group, backGlowMat };
 }
 
-// Extruded 3D "LEYDER" sign on the rear of Leyder's house
-function buildLeyderRearSign(): {
-  group: THREE.Group;
-  edgeGlowMat: THREE.MeshStandardMaterial;
-} {
-  const group = new THREE.Group();
-  group.position.set(0, 0, 16.78);
+function buildPathwayAndPoultryBarn(
+  beddingTex: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture },
+  calaminaTex: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture },
+  wireMeshTex: THREE.CanvasTexture,
+  sidewalkMat: THREE.Material
+): THREE.Group {
+  const barnGroup = new THREE.Group();
 
-  const makeShape = (pts: [number, number][], holePts?: [number, number][]): THREE.Shape => {
-    const s = new THREE.Shape();
-    s.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
-    s.closePath();
-    if (holePts && holePts.length > 2) {
-      const h = new THREE.Path();
-      h.moveTo(holePts[0][0], holePts[0][1]);
-      for (let i = 1; i < holePts.length; i++) h.lineTo(holePts[i][0], holePts[i][1]);
-      h.closePath();
-      s.holes.push(h);
+  // Dedicated stone/concrete pathway behind Leyder's house connecting to the corral entrance
+  const pathSlabMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    roughness: 0.84,
+    metalness: 0.04,
+  });
+  const pathBorderMat = new THREE.MeshStandardMaterial({
+    color: 0x64748b,
+    roughness: 0.88,
+    metalness: 0.05,
+  });
+
+  // Side connector path running along the west side of Leyder's house (z: 10.2 -> 18.2) to the rear path
+  const sidePath = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 8.2), sidewalkMat);
+  sidePath.position.set(-3.35, 0.025, 14.3);
+  sidePath.receiveShadow = true;
+  barnGroup.add(sidePath);
+
+  const crossPath = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.05, 1.5), sidewalkMat);
+  crossPath.position.set(-1.7, 0.025, 17.65);
+  crossPath.receiveShadow = true;
+  barnGroup.add(crossPath);
+
+  // Main rear path from behind Leyder house (z = 16.3) straight into the corral gate (z = 21.8)
+  const mainPath = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.055, 5.7), sidewalkMat);
+  mainPath.position.set(0, 0.028, 19.05);
+  mainPath.receiveShadow = true;
+  barnGroup.add(mainPath);
+
+  // Stepping pavers on the main path
+  for (let pz = 16.7; pz <= 21.3; pz += 0.92) {
+    const paver = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.02, 0.62), pathSlabMat);
+    paver.position.set(0, 0.062, pz);
+    paver.receiveShadow = true;
+    barnGroup.add(paver);
+  }
+  [-1.0, 1.0].forEach((bx) => {
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 5.5), pathBorderMat);
+    curb.position.set(bx, 0.045, 19.0);
+    barnGroup.add(curb);
+  });
+
+  // ================= GRAN CORRAL / GALPÓN AVÍCOLA (20m x 20m: x -10..10, z 21.5..41.5) =================
+  const xMin = -10.0;
+  const xMax = 10.0;
+  const zMin = 21.5;
+  const zMax = 41.5;
+  const centerZ = 31.5;
+  const wallH = 2.8;
+
+  const beddingMat = new THREE.MeshStandardMaterial({
+    map: beddingTex.map,
+    bumpMap: beddingTex.bump,
+    bumpScale: 0.035,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const concreteFloorMat = new THREE.MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0x475569,
+    roughness: 0.42,
+    metalness: 0.72,
+  });
+  const meshFenceMat = new THREE.MeshStandardMaterial({
+    map: wireMeshTex,
+    transparent: true,
+    alphaTest: 0.2,
+    roughness: 0.45,
+    metalness: 0.6,
+    side: THREE.DoubleSide,
+  });
+  const barnRoofMat = new THREE.MeshStandardMaterial({
+    map: calaminaTex.map,
+    bumpMap: calaminaTex.bump,
+    bumpScale: 0.04,
+    color: 0xdbeafe,
+    roughness: 0.4,
+    metalness: 0.65,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  // Base apron + textured poultry bedding inside the 20m x 20m corral
+  const concreteApron = new THREE.Mesh(new THREE.BoxGeometry(20.6, 0.06, 20.6), concreteFloorMat);
+  concreteApron.position.set(0, 0.03, centerZ);
+  concreteApron.receiveShadow = true;
+  barnGroup.add(concreteApron);
+
+  const beddingFloor = new THREE.Mesh(new THREE.PlaneGeometry(19.5, 19.5), beddingMat);
+  beddingFloor.rotation.x = -Math.PI / 2;
+  beddingFloor.position.set(0, 0.064, centerZ);
+  beddingFloor.receiveShadow = true;
+  barnGroup.add(beddingFloor);
+
+  // Perimeter low concrete curb + wire mesh fencing (leave 3.2m front gate open at x: -1.6..1.6, z=21.5)
+  const addFenceRun = (fx1: number, fz1: number, fx2: number, fz2: number) => {
+    const dx = fx2 - fx1;
+    const dz = fz2 - fz1;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.2) return;
+    const midX = (fx1 + fx2) / 2;
+    const midZ = (fz1 + fz2) / 2;
+    const rotY = -Math.atan2(dz, dx);
+
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.2), concreteFloorMat);
+    curb.position.set(midX, 0.14, midZ);
+    curb.rotation.y = rotY;
+    curb.receiveShadow = true;
+    barnGroup.add(curb);
+
+    const wire = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.48), meshFenceMat);
+    wire.position.set(midX, 0.98, midZ);
+    wire.rotation.y = rotY;
+    barnGroup.add(wire);
+
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.06), steelMat);
+    topRail.position.set(midX, 1.72, midZ);
+    topRail.rotation.y = rotY;
+    barnGroup.add(topRail);
+
+    const steps = Math.max(2, Math.round(len / 2.5));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.76, 8), steelMat);
+      post.position.set(fx1 + dx * t, 0.9, fz1 + dz * t);
+      post.castShadow = true;
+      barnGroup.add(post);
     }
-    return s;
   };
 
-  // Height 1.05m per letter so "LEYDER" spans ~4.9m clearly behind the house
-  const glyphs: { shape: THREE.Shape; width: number }[] = [
-    // L
-    {
-      width: 0.65,
-      shape: makeShape([
-        [0, 0],
-        [0.65, 0],
-        [0.65, 0.22],
-        [0.22, 0.22],
-        [0.22, 1.05],
-        [0, 1.05],
-      ]),
-    },
-    // E
-    {
-      width: 0.68,
-      shape: makeShape([
-        [0, 0],
-        [0.68, 0],
-        [0.68, 0.2],
-        [0.22, 0.2],
-        [0.22, 0.43],
-        [0.58, 0.43],
-        [0.58, 0.62],
-        [0.22, 0.62],
-        [0.22, 0.85],
-        [0.68, 0.85],
-        [0.68, 1.05],
-        [0, 1.05],
-      ]),
-    },
-    // Y
-    {
-      width: 0.74,
-      shape: makeShape([
-        [0.26, 0],
-        [0.48, 0],
-        [0.48, 0.46],
-        [0.74, 1.05],
-        [0.5, 1.05],
-        [0.37, 0.68],
-        [0.24, 1.05],
-        [0, 1.05],
-        [0.26, 0.46],
-      ]),
-    },
-    // D
-    {
-      width: 0.74,
-      shape: makeShape(
-        [
-          [0, 0],
-          [0.54, 0],
-          [0.74, 0.22],
-          [0.74, 0.83],
-          [0.54, 1.05],
-          [0, 1.05],
-        ],
-        [
-          [0.22, 0.22],
-          [0.46, 0.22],
-          [0.52, 0.3],
-          [0.52, 0.75],
-          [0.46, 0.83],
-          [0.22, 0.83],
-        ]
-      ),
-    },
-    // E
-    {
-      width: 0.68,
-      shape: makeShape([
-        [0, 0],
-        [0.68, 0],
-        [0.68, 0.2],
-        [0.22, 0.2],
-        [0.22, 0.43],
-        [0.58, 0.43],
-        [0.58, 0.62],
-        [0.22, 0.62],
-        [0.22, 0.85],
-        [0.68, 0.85],
-        [0.68, 1.05],
-        [0, 1.05],
-      ]),
-    },
-    // R
-    {
-      width: 0.74,
-      shape: makeShape(
-        [
-          [0, 0],
-          [0.22, 0],
-          [0.22, 0.42],
-          [0.38, 0.42],
-          [0.52, 0],
-          [0.74, 0],
-          [0.58, 0.47],
-          [0.72, 0.6],
-          [0.72, 0.9],
-          [0.55, 1.05],
-          [0, 1.05],
-        ],
-        [
-          [0.22, 0.6],
-          [0.48, 0.6],
-          [0.52, 0.68],
-          [0.52, 0.82],
-          [0.46, 0.86],
-          [0.22, 0.86],
-        ]
-      ),
-    },
+  addFenceRun(xMin, zMin, -1.6, zMin);
+  addFenceRun(1.6, zMin, xMax, zMin);
+  addFenceRun(xMin, zMax, xMax, zMax);
+  addFenceRun(xMin, zMin, xMin, zMax);
+  addFenceRun(xMax, zMin, xMax, zMax);
+
+  // Open corral entrance gate leaves
+  [-1.6, 1.6].forEach((gx) => {
+    const gatePost = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.07, 1.9, 10), steelMat);
+    gatePost.position.set(gx, 0.95, zMin);
+    barnGroup.add(gatePost);
+
+    const gateLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.35, 1.35), steelMat);
+    gateLeaf.position.set(gx < 0 ? gx - 0.12 : gx + 0.12, 0.82, zMin - 0.68);
+    barnGroup.add(gateLeaf);
+  });
+
+  // Steel truss columns & pitched semi-transparent corrugated canopy (y = 2.8 .. 4.2m)
+  const trussZs = [22.0, 26.75, 31.5, 36.25, 41.0];
+  trussZs.forEach((tz) => {
+    [-9.75, 9.75].forEach((cx) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.16, wallH, 0.16), steelMat);
+      col.position.set(cx, wallH / 2 + 0.05, tz);
+      col.castShadow = true;
+      barnGroup.add(col);
+    });
+
+    // Bottom horizontal chord + diagonal rafters
+    const chord = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.09, 0.09), steelMat);
+    chord.position.set(0, wallH + 0.06, tz);
+    barnGroup.add(chord);
+
+    const rafterLen = Math.hypot(9.85, 1.35);
+    const rafterAng = Math.atan2(1.35, 9.85);
+    [-1, 1].forEach((side) => {
+      const rafter = new THREE.Mesh(new THREE.BoxGeometry(rafterLen, 0.09, 0.09), steelMat);
+      rafter.position.set(side * 4.92, wallH + 0.72, tz);
+      rafter.rotation.z = side < 0 ? rafterAng : -rafterAng;
+      barnGroup.add(rafter);
+    });
+
+    const kingPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 0.08), steelMat);
+    kingPost.position.set(0, wallH + 0.72, tz);
+    barnGroup.add(kingPost);
+  });
+
+  // Longitudinal ridge & eave purlins + electrical conduit rails at x = ±4.5, y = 3.22
+  const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 20.0), steelMat);
+  ridgeBeam.position.set(0, 4.2, centerZ);
+  barnGroup.add(ridgeBeam);
+
+  const conduitMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.45, metalness: 0.6 });
+  [-4.5, 4.5].forEach((lx) => {
+    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 13.0, 8), conduitMat);
+    conduit.rotation.x = Math.PI / 2;
+    conduit.position.set(lx, 3.22, centerZ);
+    barnGroup.add(conduit);
+  });
+  // Cross feeder conduit + poultry barn sub-panel box T-AV near entrance
+  const crossConduit = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 9.0, 8), conduitMat);
+  crossConduit.rotation.z = Math.PI / 2;
+  crossConduit.position.set(0, 3.22, 25.5);
+  barnGroup.add(crossConduit);
+
+  const subPanel = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.48, 0.16), steelMat);
+  subPanel.position.set(-1.62, 1.5, 21.65);
+  barnGroup.add(subPanel);
+
+  // Semi-transparent corrugated metal roof slopes so interior chickens, nests & bulbs stay visible
+  const barnSlopeLen = Math.hypot(10.0, 1.4) + 0.6;
+  const barnSlopeAng = Math.atan2(1.4, 10.0);
+  const leftCanopy = new THREE.Mesh(new THREE.BoxGeometry(barnSlopeLen, 0.04, 20.6), barnRoofMat);
+  leftCanopy.position.set(-5.05, wallH + 0.74, centerZ);
+  leftCanopy.rotation.z = barnSlopeAng;
+  barnGroup.add(leftCanopy);
+
+  const rightCanopy = new THREE.Mesh(new THREE.BoxGeometry(barnSlopeLen, 0.04, 20.6), barnRoofMat);
+  rightCanopy.position.set(5.05, wallH + 0.74, centerZ);
+  rightCanopy.rotation.z = -barnSlopeAng;
+  barnGroup.add(rightCanopy);
+
+  // ================= INTERIOR LOWER LEVEL: NESTS / BROODING BOXES, FEEDERS & CHICKENS =================
+  const woodBoxMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.78, metalness: 0.04 });
+  const strawMat = new THREE.MeshStandardMaterial({ color: 0xd9b36c, roughness: 0.95, metalness: 0.0 });
+  const feederRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.1 });
+  const feederWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5, metalness: 0.05 });
+
+  // Two rows of nesting / brooding boxes (nidos / cajones de crianza) along East & West sides
+  [-8.4, 8.4].forEach((nx) => {
+    const faceSign = nx < 0 ? 1 : -1;
+    for (let nz = 23.6; nz <= 39.2; nz += 2.6) {
+      const boxGroup = new THREE.Group();
+      boxGroup.position.set(nx, 0.06, nz);
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 2.2), woodBoxMat);
+      base.position.y = 0.06;
+      base.castShadow = true;
+      boxGroup.add(base);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 2.2), woodBoxMat);
+      backWall.position.set(-faceSign * 0.43, 0.37, 0);
+      boxGroup.add(backWall);
+
+      const topLid = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 2.24), woodBoxMat);
+      topLid.position.set(0, 0.68, 0);
+      topLid.rotation.z = -faceSign * 0.12;
+      boxGroup.add(topLid);
+
+      // 4 cubby dividers per bank
+      [-1.08, -0.36, 0.36, 1.08].forEach((dz) => {
+        const div = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.56, 0.06), woodBoxMat);
+        div.position.set(0, 0.38, dz);
+        boxGroup.add(div);
+      });
+
+      const strawPad = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.09, 2.04), strawMat);
+      strawPad.position.set(faceSign * 0.04, 0.15, 0);
+      boxGroup.add(strawPad);
+
+      barnGroup.add(boxGroup);
+    }
+  });
+
+  // Two rows of circular poultry feeders + drinker bells along x = ±2.8
+  [-2.8, 2.8].forEach((fx) => {
+    [24.8, 28.8, 32.8, 36.8].forEach((fz) => {
+      const feeder = new THREE.Group();
+      feeder.position.set(fx, 0.06, fz);
+
+      const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.1, 14), feederRedMat);
+      pan.position.y = 0.05;
+      pan.castShadow = true;
+      feeder.add(pan);
+
+      const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 0.48, 12), feederWhiteMat);
+      hopper.position.y = 0.32;
+      hopper.castShadow = true;
+      feeder.add(hopper);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 12), feederRedMat);
+      cap.position.y = 0.62;
+      feeder.add(cap);
+
+      barnGroup.add(feeder);
+    });
+  });
+
+  // Composite 3D Chickens rendered via InstancedMesh (~30 birds across the corral)
+  const chickenSpots: [number, number, number, number][] = [
+    [-4.8, 24.4, 0.4, 1.0],
+    [-3.6, 25.1, 1.9, 0.92],
+    [-1.9, 24.6, -0.8, 1.05],
+    [1.8, 24.9, 2.4, 0.96],
+    [3.8, 25.3, -2.1, 1.02],
+    [5.6, 24.5, 1.2, 0.95],
+    [-6.3, 27.1, 0.7, 1.04],
+    [-4.1, 28.2, -1.5, 0.92],
+    [-1.7, 28.6, 0.5, 1.0],
+    [1.6, 28.4, 2.8, 0.98],
+    [3.9, 28.9, -2.6, 1.05],
+    [6.1, 27.6, 1.6, 0.9],
+    [-6.6, 30.8, -0.4, 0.97],
+    [-4.2, 31.6, 2.1, 1.08],
+    [-1.4, 31.2, -1.2, 0.94],
+    [1.3, 31.9, 0.9, 1.02],
+    [4.4, 32.1, -1.9, 0.95],
+    [6.4, 30.6, 2.7, 1.0],
+    [-5.8, 34.4, 1.4, 1.03],
+    [-3.5, 33.4, -2.4, 0.92],
+    [-1.8, 35.2, 0.2, 1.06],
+    [1.9, 34.8, 2.2, 0.96],
+    [4.1, 35.8, -0.7, 1.01],
+    [6.2, 34.2, -2.8, 0.93],
+    [-6.5, 38.2, 0.8, 1.05],
+    [-3.9, 37.6, -1.3, 0.98],
+    [-1.4, 38.9, 2.5, 0.92],
+    [1.5, 38.5, -2.0, 1.04],
+    [4.3, 37.4, 1.1, 0.97],
+    [6.6, 38.6, -0.9, 1.02],
   ];
 
-  const gap = 0.14;
-  const totalWidth = glyphs.reduce((a, g) => a + g.width, 0) + gap * (glyphs.length - 1);
+  const cCount = chickenSpots.length;
+  const bodyGeo = new THREE.SphereGeometry(0.18, 10, 8);
+  bodyGeo.scale(1.3, 0.95, 0.92);
+  const headGeo = new THREE.SphereGeometry(0.1, 8, 8);
+  const combGeo = new THREE.BoxGeometry(0.08, 0.06, 0.03);
+  const beakGeo = new THREE.ConeGeometry(0.032, 0.08, 6);
+  beakGeo.rotateZ(-Math.PI / 2);
+  const tailGeo = new THREE.ConeGeometry(0.08, 0.18, 6);
+  tailGeo.rotateZ(0.65);
+  const legsGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.16, 5);
 
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.75 });
-  const faceMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    metalness: 0.55,
-    roughness: 0.28,
-    emissive: new THREE.Color(0x38bdf8),
-    emissiveIntensity: 0.28,
+  const featherMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84, metalness: 0.0 });
+  const combMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+  const beakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 });
+
+  const bodyInst = new THREE.InstancedMesh(bodyGeo, featherMat, cCount);
+  const headInst = new THREE.InstancedMesh(headGeo, featherMat, cCount);
+  const combInst = new THREE.InstancedMesh(combGeo, combMat, cCount);
+  const beakInst = new THREE.InstancedMesh(beakGeo, beakMat, cCount);
+  const tailInst = new THREE.InstancedMesh(tailGeo, featherMat, cCount);
+  const legLInst = new THREE.InstancedMesh(legsGeo, beakMat, cCount);
+  const legRInst = new THREE.InstancedMesh(legsGeo, beakMat, cCount);
+
+  const dummy = new THREE.Object3D();
+  const cTint = new THREE.Color();
+  const cQuat = new THREE.Quaternion();
+  const cEuler = new THREE.Euler();
+  const localOff = new THREE.Vector3();
+
+  const featherPalette = [0xfefce8, 0xfef3c7, 0xd97706, 0xf8fafc, 0xc2783e];
+
+  chickenSpots.forEach(([cx, cz, ry, sc], idx) => {
+    cEuler.set(0, ry, 0);
+    cQuat.setFromEuler(cEuler);
+    cTint.setHex(featherPalette[idx % featherPalette.length]);
+
+    const placePart = (inst: THREE.InstancedMesh, ox: number, oy: number, oz: number, colored = false) => {
+      localOff.set(ox * sc, oy * sc, oz * sc).applyQuaternion(cQuat);
+      dummy.position.set(cx + localOff.x, 0.06 + localOff.y, cz + localOff.z);
+      dummy.rotation.set(0, ry, 0);
+      dummy.scale.setScalar(sc);
+      dummy.updateMatrix();
+      inst.setMatrixAt(idx, dummy.matrix);
+      if (colored) inst.setColorAt(idx, cTint);
+    };
+
+    placePart(bodyInst, 0, 0.27, 0, true);
+    placePart(headInst, 0.19, 0.43, 0, true);
+    placePart(combInst, 0.18, 0.54, 0, false);
+    placePart(beakInst, 0.3, 0.42, 0, false);
+    placePart(tailInst, -0.22, 0.36, 0, true);
+    placePart(legLInst, 0.02, 0.09, 0.06, false);
+    placePart(legRInst, 0.02, 0.09, -0.06, false);
   });
-  const edgeGlowMat = new THREE.MeshStandardMaterial({
-    color: 0x0f172a,
-    metalness: 0.4,
-    roughness: 0.35,
-    emissive: new THREE.Color(0x0ea5e9),
-    emissiveIntensity: 0.85,
+
+  [bodyInst, headInst, combInst, beakInst, tailInst, legLInst, legRInst].forEach((inst) => {
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    inst.computeBoundingSphere();
+    inst.castShadow = true;
+    barnGroup.add(inst);
   });
 
-  const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(totalWidth + 0.65, 0.38, 0.42), standMat);
-  basePlinth.position.set(0, 0.19, 0);
-  basePlinth.castShadow = true;
-  basePlinth.receiveShadow = true;
-  group.add(basePlinth);
-
-  [-totalWidth / 2 + 0.35, totalWidth / 2 - 0.35].forEach((px) => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 1.5, 10), standMat);
-    post.position.set(px, 0.75, -0.08);
-    group.add(post);
-  });
-
-  const backingBar = new THREE.Mesh(new THREE.BoxGeometry(totalWidth + 0.4, 0.12, 0.1), standMat);
-  backingBar.position.set(0, 0.72, -0.08);
-  group.add(backingBar);
-
-  const extrudeOpts: THREE.ExtrudeGeometryOptions = {
-    depth: 0.24,
-    bevelEnabled: true,
-    bevelThickness: 0.025,
-    bevelSize: 0.02,
-    bevelSegments: 2,
-  };
-
-  let cx = -totalWidth / 2;
-  glyphs.forEach((g) => {
-    const geo = new THREE.ExtrudeGeometry(g.shape, extrudeOpts);
-    const mesh = new THREE.Mesh(geo, [faceMat, edgeGlowMat]);
-    mesh.position.set(cx, 0.44, -0.1);
-    mesh.castShadow = true;
-    group.add(mesh);
-    cx += g.width + gap;
-  });
-
-  return { group, edgeGlowMat };
+  return barnGroup;
 }
 
 function buildGuardDog(x: number, z: number): THREE.Group {
@@ -1768,8 +2301,10 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   generatorOn,
   selectedLuminaireId,
   selectedEquipment,
+  selectedBuildingId,
   onSelectLuminaire,
   onSelectEquipment,
+  onSelectBuilding,
   navInputRef,
   focusTargetRequest,
   resetCameraSeq,
@@ -1783,8 +2318,10 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   const generatorOnRef = useRef<boolean>(generatorOn);
   const selectedIdRef = useRef<string | null>(selectedLuminaireId);
   const selectedEquipmentRef = useRef<EquipmentType | null>(selectedEquipment);
+  const selectedBuildingIdRef = useRef<string | null>(selectedBuildingId);
   const onSelectRef = useRef(onSelectLuminaire);
   const onSelectEquipmentRef = useRef(onSelectEquipment);
+  const onSelectBuildingRef = useRef(onSelectBuilding);
 
   cameraModeRef.current = cameraMode;
   timeOfDayRef.current = timeOfDay;
@@ -1792,8 +2329,10 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   generatorOnRef.current = generatorOn;
   selectedIdRef.current = selectedLuminaireId;
   selectedEquipmentRef.current = selectedEquipment;
+  selectedBuildingIdRef.current = selectedBuildingId;
   onSelectRef.current = onSelectLuminaire;
   onSelectEquipmentRef.current = onSelectEquipment;
+  onSelectBuildingRef.current = onSelectBuilding;
 
   const sceneBridgeRef = useRef<{
     applyCameraMode: (mode: WorldCameraMode) => void;
@@ -1865,21 +2404,21 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x8ec5ea);
-    scene.fog = new THREE.FogExp2(0x8ec5ea, 0.01);
+    scene.fog = new THREE.FogExp2(0x8ec5ea, 0.0058);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 200);
+    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 240);
     camera.position.set(0, 14, 18);
 
     const orbitControls = new OrbitControls(camera, renderer.domElement);
     orbitControls.enableDamping = !isSoftwareGl;
     orbitControls.dampingFactor = 0.07;
     orbitControls.minDistance = 4;
-    orbitControls.maxDistance = 46;
+    orbitControls.maxDistance = 68;
     orbitControls.maxPolarAngle = Math.PI / 2 - 0.04;
     orbitControls.target.set(0, 0.5, 0.5);
 
@@ -1932,7 +2471,11 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     const calaminaTex = createCalaminaTextures(maxAniso);
     const asphalt = createAsphaltTextures(maxAniso);
     const grass = createGrassTextures(maxAniso);
+    grass.map.repeat.set(24, 24);
+    grass.bump.repeat.set(24, 24);
     const sidewalk = createSidewalkTextures(maxAniso);
+    const beddingTex = createPoultryBeddingTextures(maxAniso);
+    const wireMeshTex = createWireMeshTexture(maxAniso);
 
     // Ground
     const groundMat = new THREE.MeshStandardMaterial({
@@ -1942,7 +2485,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       roughness: 0.94,
       metalness: 0.0,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(170, 170), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(230, 230), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = 0;
     ground.receiveShadow = true;
@@ -2304,14 +2847,14 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
 
     scene.add(leyderGroup);
 
-    // Rear 3D Sign "LEYDER"
-    const leyderSign = buildLeyderRearSign();
-    scene.add(leyderSign.group);
+    // Dedicated pathway & Gran Corral / Galpón Avícola behind Calamina House
+    const poultryBarn = buildPathwayAndPoultryBarn(beddingTex, calaminaTex, wireMeshTex, sidewalkMat);
+    scene.add(poultryBarn);
 
     // Static 3D Guard Dog beside Leyder's entrance door
     scene.add(buildGuardDog(0.58, 10.95));
 
-    // Trees & Shrubs (keep Leyder yard and front sightline unobstructed)
+    // Trees & Shrubs (keep Leyder yard, pathway, and corral unobstructed)
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.92, metalness: 0.0 });
     const foliageMatA = new THREE.MeshStandardMaterial({ color: 0x2f6f3e, roughness: 0.85, metalness: 0.0 });
     const foliageMatB = new THREE.MeshStandardMaterial({ color: 0x3d824b, roughness: 0.82, metalness: 0.0 });
@@ -2326,9 +2869,13 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       [-9.5, -7.2, 1.15],
       [0.0, -7.5, 1.2],
       [9.5, -7.0, 1.12],
-      [-11.5, 11.4, 0.95],
-      [-6.8, 12.6, 1.02],
-      [11.0, 11.2, 0.92],
+      [-12.2, 11.4, 0.95],
+      [-7.2, 12.6, 1.02],
+      [11.4, 11.2, 0.92],
+      [-13.0, 24.5, 1.08],
+      [13.0, 25.5, 1.05],
+      [-13.2, 36.5, 1.12],
+      [13.2, 37.5, 1.1],
     ];
     treeSpots.forEach(([tx, tz, ts]) => {
       scene.add(buildCompositeTree(tx, tz, ts, trunkMat, foliageMatA, foliageMatB));
@@ -2365,7 +2912,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     shrubInst.computeBoundingSphere();
     scene.add(shrubInst);
 
-    // Monumental 3D Static Background Letters "MEJÍA SAC"
+    // Monumental 2-Line 3D Background Sign: "Colaboraciones Mejía" / "Leyder"
     const brandSign = buildMonumentalBrandSign();
     scene.add(brandSign.group);
 
@@ -2389,6 +2936,22 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
 
     const luminaireRigs: LuminaireRig[] = [];
     const clickableHitMeshes: THREE.Mesh[] = [];
+    const buildingHitMeshes: THREE.Mesh[] = [];
+
+    // Clickable hitboxes for all 5 buildings (tested only if no luminaire/equipment was clicked first)
+    BUILDINGS.forEach((b) => {
+      const cx = (b.bounds.xMin + b.bounds.xMax) / 2;
+      const cz = (b.bounds.zMin + b.bounds.zMax) / 2;
+      const h = b.ridgeHeightM ?? b.wallHeightM;
+      const bHit = new THREE.Mesh(
+        new THREE.BoxGeometry(b.widthM, h, b.lengthM),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      bHit.position.set(cx, h / 2, cz);
+      bHit.userData.buildingId = b.id;
+      scene.add(bHit);
+      buildingHitMeshes.push(bHit);
+    });
 
     // Grupo Electrógeno GE-01 beside Casa de Leyder + HV Lattice Towers + Animated Lion
     const generatorUnit = buildGeneratorUnit(3.8, 13.4);
@@ -2412,6 +2975,19 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     selectionRing.rotation.x = -Math.PI / 2;
     selectionRing.visible = false;
     scene.add(selectionRing);
+
+    // Building footprint perimeter highlight (1x1x1 base scaled dynamically)
+    const buildingHighlightMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const buildingHighlightMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), buildingHighlightMat);
+    buildingHighlightMesh.rotation.x = -Math.PI / 2;
+    buildingHighlightMesh.visible = false;
+    scene.add(buildingHighlightMesh);
 
     LUMINAIRES.forEach((spec) => {
       const [lx, ly, lz] = spec.position;
@@ -2551,7 +3127,9 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           spec.category === 'braquete'
             ? 5.5
             : spec.category === 'incandescente'
-            ? spec.watts >= 100
+            ? spec.houseId === 'galpon'
+              ? 13.5
+              : spec.watts >= 100
               ? 10.5
               : 7.8
             : spec.watts >= 20
@@ -2560,7 +3138,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         const point = new THREE.PointLight(
           new THREE.Color(spec.lightColorHex),
           baseInt,
-          spec.category === 'braquete' ? 5.5 : 7.0,
+          spec.houseId === 'galpon' ? 12.5 : spec.category === 'braquete' ? 5.5 : 7.0,
           1.6
         );
         point.position.set(lx, ly - 0.14, spec.category === 'braquete' ? lz + 0.18 : lz);
@@ -2601,8 +3179,8 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         orbitControls.enabled = true;
         camera.fov = 55;
         camera.updateProjectionMatrix();
-        camera.position.set(0, 15.0, 19.0);
-        orbitControls.target.set(0, 0.4, -0.4);
+        camera.position.set(26, 24, 30);
+        orbitControls.target.set(0, 0.5, 13.5);
         orbitControls.update();
       } else {
         orbitControls.enabled = false;
@@ -2694,6 +3272,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         if (hits.length > 0) {
           const hitObj = hits[0].object;
           const eqType = hitObj.userData.equipmentType as EquipmentType | undefined;
+          onSelectBuildingRef.current(null);
           if (eqType) {
             onSelectRef.current(null);
             onSelectEquipmentRef.current(eqType);
@@ -2703,6 +3282,16 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
             onSelectEquipmentRef.current(null);
             onSelectRef.current(found);
           }
+          return;
+        }
+
+        const buildingHits = raycaster.intersectObjects(buildingHitMeshes, false);
+        if (buildingHits.length > 0) {
+          const bId = buildingHits[0].object.userData.buildingId as string;
+          const foundBuilding = BUILDINGS.find((b) => b.id === bId) || null;
+          onSelectRef.current(null);
+          onSelectEquipmentRef.current(null);
+          onSelectBuildingRef.current(foundBuilding);
         }
       }
     };
@@ -2811,17 +3400,11 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         dt
       );
 
-      // Monumental "MEJÍA SAC" and rear "LEYDER" signs glow
+      // Monumental "Colaboraciones Mejía / Leyder" sign glow
       const targetSignGlow = isNight ? 1.45 : isSunset ? 0.85 : 0.25;
       brandSign.backGlowMat.emissiveIntensity = THREE.MathUtils.damp(
         brandSign.backGlowMat.emissiveIntensity,
         targetSignGlow,
-        lambda,
-        dt
-      );
-      leyderSign.edgeGlowMat.emissiveIntensity = THREE.MathUtils.damp(
-        leyderSign.edgeGlowMat.emissiveIntensity,
-        isNight ? 1.5 : isSunset ? 0.9 : 0.35,
         lambda,
         dt
       );
@@ -2894,6 +3477,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         }
       }
 
+      const selBId = selectedBuildingIdRef.current;
       if (selRig) {
         selectionRing.visible = true;
         const isSouthPole = selRig.spec.id === 'ap-5';
@@ -2913,6 +3497,19 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         selectionRing.scale.setScalar(2.4);
       } else {
         selectionRing.visible = false;
+      }
+
+      const selBld = selBId ? BUILDINGS.find((b) => b.id === selBId) : null;
+      if (selBld) {
+        buildingHighlightMesh.visible = true;
+        buildingHighlightMesh.position.set(
+          (selBld.bounds.xMin + selBld.bounds.xMax) / 2,
+          0.075,
+          (selBld.bounds.zMin + selBld.bounds.zMax) / 2
+        );
+        buildingHighlightMesh.scale.set(selBld.widthM + 0.4, selBld.lengthM + 0.4, 1);
+      } else {
+        buildingHighlightMesh.visible = false;
       }
 
       const nav = navInputRef.current;
@@ -2962,9 +3559,9 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           camera.updateProjectionMatrix();
         }
 
-        exploreState.pos.y = THREE.MathUtils.clamp(exploreState.pos.y, 0.75, 16);
-        exploreState.pos.x = THREE.MathUtils.clamp(exploreState.pos.x, -26, 26);
-        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -20, 22);
+        exploreState.pos.y = THREE.MathUtils.clamp(exploreState.pos.y, 0.75, 18);
+        exploreState.pos.x = THREE.MathUtils.clamp(exploreState.pos.x, -32, 32);
+        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -22, 48);
 
         camera.position.copy(exploreState.pos);
         _vecB.set(
@@ -3012,7 +3609,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         }
         if (zoomOut) {
           _vecB.copy(orbitControls.target).sub(camera.position);
-          if (_vecB.length() < 44) {
+          if (_vecB.length() < 65) {
             camera.position.addScaledVector(_vecB.normalize(), -11 * dt);
           }
         }
@@ -3067,6 +3664,9 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         grass.bump,
         sidewalk.map,
         sidewalk.bump,
+        beddingTex.map,
+        beddingTex.bump,
+        wireMeshTex,
       ].forEach((t) => t.dispose());
 
       scene.traverse((obj) => {

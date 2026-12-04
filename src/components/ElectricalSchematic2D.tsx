@@ -9,7 +9,7 @@ interface ElectricalSchematic2DProps {
   luminaireStates: Record<string, boolean>;
 }
 
-const SCALE = 26;
+const SCALE = 12.6;
 const WORLD_Z_MIN = -6.2;
 
 function toSvgX(wx: number): number {
@@ -57,6 +57,8 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
   const c2Watts = LUMINAIRES.filter((l) => l.houseId === 'casa2').reduce((s, l) => s + l.watts, 0);
   const c3Watts = LUMINAIRES.filter((l) => l.houseId === 'casa3').reduce((s, l) => s + l.watts, 0);
   const leyWatts = LUMINAIRES.filter((l) => l.houseId === 'leyder').reduce((s, l) => s + l.watts, 0);
+  const avLums = LUMINAIRES.filter((l) => l.houseId === 'galpon');
+  const avWatts = avLums.reduce((s, l) => s + l.watts, 0);
   const apLums = LUMINAIRES.filter((l) => l.houseId === 'calle');
   const apWatts = apLums.reduce((s, l) => s + l.watts, 0);
 
@@ -96,7 +98,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
     },
     {
       circuit: 'C-GEN (GE-01)',
-      desc: 'Casa de LEYDER (Focos Incandescentes vía Grupo Electrógeno)',
+      desc: 'Casa Techo Calamina (Incandescentes vía Grupo Electrógeno)',
       count: 2,
       watts: leyWatts,
       demandFactor: 1.0,
@@ -104,6 +106,17 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
       amps: (leyWatts / (220 * 1.0)).toFixed(2),
       itm: '2×15 A + AVR 1800 RPM',
       cable: 'Acometida 2×4.0 mm² NYY desde GE-01',
+    },
+    {
+      circuit: 'C-AV (T-AV)',
+      desc: `Galpón Avícola (${avLums.length} Focos Incandescentes Crianza 150W)`,
+      count: avLums.length,
+      watts: avWatts,
+      demandFactor: 1.0,
+      maxDemandW: avWatts,
+      amps: (avWatts / (220 * 1.0)).toFixed(2),
+      itm: '2×20 A + ID 2×25A 30mA',
+      cable: '2×4.0 mm² NYY + T (CNE Sec. 120)',
     },
     {
       circuit: 'C-AP (Vial)',
@@ -120,7 +133,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
 
   const totalInstalledW = circuitSummary.reduce((acc, c) => acc + c.watts, 0);
   const totalPoints = LUMINAIRES.length;
-  const totalAmps = (totalInstalledW / (220 * 0.94)).toFixed(2);
+  const totalAmps = (totalInstalledW / (220 * 0.96)).toFixed(2);
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-5 space-y-5">
@@ -205,7 +218,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   EXPEDIENTE TÉCNICO DE INSTALACIONES ELÉCTRICAS E ILUMINACIÓN — PÁGINA 1 DE 3
                 </div>
                 <h3 className="mt-1 font-display text-3xl font-bold text-slate-950">
-                  Mundo 3D Mejía SAC
+                  Presentación de planos eléctricos
                 </h3>
                 <p className="mt-1 text-sm text-slate-700">
                   Memoria Descriptiva, Cuadro General de Cargas y Cumplimiento Normativo (Perú)
@@ -224,10 +237,10 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   1. MEMORIA DESCRIPTIVA DEL PROYECTO
                 </h4>
                 <p>
-                  El proyecto <strong>Mundo 3D Mejía SAC</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de un conjunto residencial compuesto por tres viviendas unifamiliares de un nivel (5.20 m × 5.20 m cada una) y su sistema de alumbrado público vial LED sobre calzada asfaltada y veredas peatonales.
+                  El proyecto <strong>Presentación de planos eléctricos (Colaboraciones Mejía / Leyder)</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de tres viviendas unifamiliares norte (5.20 m × 5.20 m), vivienda sur con techo a dos aguas (4.80 m × 4.80 m) respaldada por grupo electrógeno GE-01, galpón avícola de crianza (20.00 m × 20.00 m) y alumbrado público vial LED.
                 </p>
                 <p>
-                  Cada vivienda cuenta con su respectivo Tablero de Distribución empotrado (<strong>TD-1, TD-2 y TD-3</strong>) alimentado desde el Tablero General (<strong>TG</strong>) mediante alimentador subterráneo protegido con interruptores termomagnéticos (ITM) e interruptores diferenciales de alta sensibilidad (30 mA) para protección de las personas.
+                  Cada edificación cuenta con tablero de distribución protegido (<strong>TD-1, TD-2, TD-3 y T-AV</strong>) alimentado desde el Tablero General (<strong>TG</strong>) mediante interruptores termomagnéticos (ITM) e interruptores diferenciales de alta sensibilidad (30 mA).
                 </p>
               </div>
 
@@ -302,7 +315,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
           <article className="print-page mx-auto w-full max-w-[1180px] bg-white text-slate-900 border border-slate-300 shadow-lg p-4">
             <div className="mb-2 flex items-center justify-between font-mono text-[11px] font-semibold text-slate-800 px-2">
               <span>PÁGINA 2 DE 3 — PLANO ARQUITECTÓNICO Y DISTRIBUCIÓN ELÉCTRICA 2D ACOTADA (VISTA CENITAL)</span>
-              <span>PROYECTO: MUNDO 3D MEJÍA SAC</span>
+              <span>PROYECTO: PRESENTACIÓN DE PLANOS ELÉCTRICOS</span>
             </div>
 
             <svg
@@ -324,102 +337,196 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               </defs>
               <rect x="20" y="20" width="1140" height="655" fill="url(#cadPaperGrid)" />
 
+              {/* Side Reference Annotations in outer margins */}
+              <g fontFamily="IBM Plex Mono, monospace" fill="#334155">
+                <rect x="34" y="55" width="280" height="122" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
+                <text x="46" y="75" fontSize="9.5" fontWeight="700" fill="#0f172a">
+                  CUADRO DE ÁREAS CONSTRUIDAS
+                </text>
+                <text x="46" y="93" fontSize="8">· Vivienda 1, 2, 3: 5.20 m × 5.20 m (27.04 m² c/u)</text>
+                <text x="46" y="109" fontSize="8">· Vivienda Calamina: 4.80 m × 4.80 m (23.04 m²)</text>
+                <text x="46" y="125" fontSize="8">· Grupo Electrógeno GE-01: 220V · 60Hz · 1800 RPM</text>
+                <text x="46" y="141" fontSize="8">· Galpón Avícola: 20.00 m × 20.00 m (400.00 m²)</text>
+                <text x="46" y="157" fontSize="8">· Alumbrado Vial: 5 Postes LED 70 W (C-AP)</text>
+
+                <rect x="866" y="55" width="280" height="98" fill="#fffbeb" stroke="#d97706" strokeWidth="1" />
+                <text x="878" y="75" fontSize="9.5" fontWeight="700" fill="#92400e">
+                  SECTOR AVÍCOLA (CIRCUITO C-AV)
+                </text>
+                <text x="878" y="93" fontSize="8">· 6 Focos Incandescentes 150 W (2700 K)</text>
+                <text x="878" y="109" fontSize="8">· Calefacción e iluminación sobre nidos</text>
+                <text x="878" y="125" fontSize="8">· Comederos centrales + nidos perimetrales</text>
+                <text x="878" y="141" fontSize="8">· Tablero T-AV con ID 30mA (CNE Sec. 120)</text>
+              </g>
+
               {/* Outer Overall Dimension Line (Top) */}
-              <line x1={toSvgX(-10.8)} y1="38" x2={toSvgX(10.8)} y2="38" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(-10.8)} y1="32" x2={toSvgX(-10.8)} y2="44" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(10.8)} y1="32" x2={toSvgX(10.8)} y2="44" stroke="#0369a1" strokeWidth="1.2" />
-              <text x={toSvgX(0)} y="33" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#0369a1">
-                FRENTE TOTAL DEL CONJUNTO: 21.60 m (3 LOTES DE 5.20 m × 5.20 m + RETIROS)
+              <line x1={toSvgX(-10.8)} y1="35" x2={toSvgX(10.8)} y2="35" stroke="#0369a1" strokeWidth="1.2" />
+              <line x1={toSvgX(-10.8)} y1="30" x2={toSvgX(-10.8)} y2="40" stroke="#0369a1" strokeWidth="1.2" />
+              <line x1={toSvgX(10.8)} y1="30" x2={toSvgX(10.8)} y2="40" stroke="#0369a1" strokeWidth="1.2" />
+              <text x={toSvgX(0)} y="31" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#0369a1">
+                FRENTE CONJUNTO NORTE: 21.60 m (3 LOTES 5.20 m × 5.20 m)
               </text>
 
               {/* Street & Sidewalks */}
-              <rect x={toSvgX(-16.5)} y={toSvgY(1.4)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1.2" />
-              <text x={toSvgX(-16.0)} y={toSvgY(2.25)} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#475569">
+              <rect x={toSvgX(-16.5)} y={toSvgY(1.4)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1" />
+              <text x={toSvgX(-16.2)} y={toSvgY(2.45)} fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fill="#475569">
                 VEREDA NORTE (1.60 m)
               </text>
 
-              <rect x={toSvgX(-16.5)} y={toSvgY(3.0)} width={33 * SCALE} height={5.6 * SCALE} fill="#f1f5f9" stroke="#111827" strokeWidth="1.5" />
-              <line x1={toSvgX(-16.2)} y1={toSvgY(5.8)} x2={toSvgX(16.2)} y2={toSvgY(5.8)} stroke="#64748b" strokeWidth="1.5" strokeDasharray="14 10" />
-              <text x={toSvgX(0)} y={toSvgY(5.45)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="600" fill="#334155">
-                PISTA ASFALTADA RESIDENCIAL (ANCHO 5.60 m) — INTERDISTANCIA POSTES 7.00 m
+              <rect x={toSvgX(-16.5)} y={toSvgY(3.0)} width={33 * SCALE} height={5.6 * SCALE} fill="#f1f5f9" stroke="#111827" strokeWidth="1.3" />
+              <line x1={toSvgX(-16.2)} y1={toSvgY(5.8)} x2={toSvgX(16.2)} y2={toSvgY(5.8)} stroke="#64748b" strokeWidth="1.2" strokeDasharray="10 7" />
+              <text x={toSvgX(0)} y={toSvgY(5.4)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="600" fill="#334155">
+                PISTA ASFALTADA (5.60 m) — POSTES C/7.00 m
               </text>
-
-              {/* Pole Spacing Dimensions */}
-              {[-10.5, -3.5, 3.5].map((px, idx) => (
-                <g key={`pdim-${idx}`}>
-                  <line x1={toSvgX(px)} y1={toSvgY(4.4)} x2={toSvgX(px + 7.0)} y2={toSvgY(4.4)} stroke="#0369a1" strokeWidth="1" strokeDasharray="3 3" />
-                  <text x={toSvgX(px + 3.5)} y={toSvgY(4.25)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fill="#0369a1">
-                    7.00 m
-                  </text>
-                </g>
-              ))}
 
               {/* Crosswalk */}
               {Array.from({ length: 6 }).map((_, i) => (
-                <rect key={`cw-${i}`} x={toSvgX(-4.6)} y={toSvgY(3.3 + i * 0.85)} width={1.0 * SCALE} height={0.45 * SCALE} fill="none" stroke="#64748b" strokeWidth="1" />
+                <rect key={`cw-${i}`} x={toSvgX(-4.6)} y={toSvgY(3.3 + i * 0.85)} width={1.0 * SCALE} height={0.45 * SCALE} fill="none" stroke="#64748b" strokeWidth="0.8" />
               ))}
 
-              <rect x={toSvgX(-16.5)} y={toSvgY(8.6)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1.2" />
-              <text x={toSvgX(-16.0)} y={toSvgY(9.55)} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#475569">
+              <rect x={toSvgX(-16.5)} y={toSvgY(8.6)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1" />
+              <text x={toSvgX(-16.2)} y={toSvgY(9.6)} fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fill="#475569">
                 VEREDA SUR + LÍNEA ALTA TENSIÓN (SEIN)
               </text>
 
               {/* HV Lattice Towers & Overhead Line */}
-              <line x1={toSvgX(-16.5)} y1={toSvgY(9.65)} x2={toSvgX(16.5)} y2={toSvgY(9.65)} stroke="#0f172a" strokeWidth="1.2" strokeDasharray="8 4" />
+              <line x1={toSvgX(-16.5)} y1={toSvgY(9.65)} x2={toSvgX(16.5)} y2={toSvgY(9.65)} stroke="#0f172a" strokeWidth="1" strokeDasharray="6 3" />
               {[-15.5, -5.2, 5.2, 15.5].map((tx, idx) => (
                 <g key={`hv-${idx}`}>
-                  <rect x={toSvgX(tx) - 8} y={toSvgY(9.65) - 8} width="16" height="16" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.4" />
-                  <line x1={toSvgX(tx) - 8} y1={toSvgY(9.65) - 8} x2={toSvgX(tx) + 8} y2={toSvgY(9.65) + 8} stroke="#0284c7" strokeWidth="1" />
-                  <line x1={toSvgX(tx) + 8} y1={toSvgY(9.65) - 8} x2={toSvgX(tx) - 8} y2={toSvgY(9.65) + 8} stroke="#0284c7" strokeWidth="1" />
-                  <text x={toSvgX(tx)} y={toSvgY(9.65) + 20} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="700" fill="#0369a1">
-                    TORRE AT
+                  <rect x={toSvgX(tx) - 5} y={toSvgY(9.65) - 5} width="10" height="10" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.2" />
+                  <line x1={toSvgX(tx) - 5} y1={toSvgY(9.65) - 5} x2={toSvgX(tx) + 5} y2={toSvgY(9.65) + 5} stroke="#0284c7" strokeWidth="0.8" />
+                  <line x1={toSvgX(tx) + 5} y1={toSvgY(9.65) - 5} x2={toSvgX(tx) - 5} y2={toSvgY(9.65) + 5} stroke="#0284c7" strokeWidth="0.8" />
+                  <text x={toSvgX(tx)} y={toSvgY(9.65) + 14} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6" fontWeight="700" fill="#0369a1">
+                    AT
                   </text>
                 </g>
               ))}
 
-              {/* Casa de LEYDER (South side across street) + Grupo Electrógeno GE-01 */}
+              {/* Dedicated Pathway to Poultry Barn */}
               <g>
-                <rect x={toSvgX(-2.4)} y={toSvgY(11.4)} width={4.8 * SCALE} height={4.8 * SCALE} fill="#ffffff" stroke="#111827" strokeWidth="2.8" />
-                <line x1={toSvgX(0.3)} y1={toSvgY(11.4)} x2={toSvgX(0.3)} y2={toSvgY(12.4)} stroke="#111827" strokeWidth="2" />
-                <line x1={toSvgX(0.3)} y1={toSvgY(13.5)} x2={toSvgX(0.3)} y2={toSvgY(16.2)} stroke="#111827" strokeWidth="2" />
-                <text x={toSvgX(-1.05)} y={toSvgY(12.2)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="600" fill="#475569">
-                  DORM.
+                <rect x={toSvgX(-4.0)} y={toSvgY(10.2)} width={1.3 * SCALE} height={8.2 * SCALE} fill="#e2e8f0" stroke="#64748b" strokeWidth="0.8" />
+                <rect x={toSvgX(-4.0)} y={toSvgY(16.9)} width={4.6 * SCALE} height={1.5 * SCALE} fill="#e2e8f0" stroke="#64748b" strokeWidth="0.8" />
+                <rect x={toSvgX(-0.95)} y={toSvgY(16.2)} width={1.9 * SCALE} height={5.5 * SCALE} fill="#cbd5e1" stroke="#475569" strokeWidth="1" />
+                <text x={toSvgX(1.3)} y={toSvgY(19.2)} fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="600" fill="#475569">
+                  SENDERO AL CORRAL
                 </text>
-                <text x={toSvgX(1.35)} y={toSvgY(12.2)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="600" fill="#475569">
+              </g>
+
+              {/* Casa Calamina 2 Aguas (South side across street) + Grupo Electrógeno GE-01 */}
+              <g>
+                <rect x={toSvgX(-2.4)} y={toSvgY(11.4)} width={4.8 * SCALE} height={4.8 * SCALE} fill="#ffffff" stroke="#111827" strokeWidth="2.2" />
+                <line x1={toSvgX(0.3)} y1={toSvgY(11.4)} x2={toSvgX(0.3)} y2={toSvgY(12.4)} stroke="#111827" strokeWidth="1.5" />
+                <line x1={toSvgX(0.3)} y1={toSvgY(13.5)} x2={toSvgX(0.3)} y2={toSvgY(16.2)} stroke="#111827" strokeWidth="1.5" />
+                <text x={toSvgX(-1.05)} y={toSvgY(12.3)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.2" fontWeight="600" fill="#475569">
+                  DORM
+                </text>
+                <text x={toSvgX(1.35)} y={toSvgY(12.3)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.2" fontWeight="600" fill="#475569">
                   BAÑO
                 </text>
-                <text x={toSvgX(0)} y={toSvgY(16.95)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#0369a1">
-                  CASA DE LEYDER (4.80 m × 4.80 m) — LETRERO 3D "LEYDER"
+                <text x={toSvgX(-2.7)} y={toSvgY(13.9)} textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="700" fill="#0369a1">
+                  VIVIENDA CALAMINA (4.80×4.80 m)
                 </text>
                 {/* Bed & Bath schematic outlines */}
-                <rect x={toSvgX(-1.8)} y={toSvgY(13.4)} width={1.3 * SCALE} height={1.85 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
-                <rect x={toSvgX(1.35)} y={toSvgY(14.5)} width={0.45 * SCALE} height={0.55 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
-                <rect x={toSvgX(0.65)} y={toSvgY(14.6)} width={0.45 * SCALE} height={0.4 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+                <rect x={toSvgX(-1.8)} y={toSvgY(13.4)} width={1.3 * SCALE} height={1.85 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.7" />
+                <rect x={toSvgX(1.35)} y={toSvgY(14.5)} width={0.45 * SCALE} height={0.55 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.7" />
+                <rect x={toSvgX(0.65)} y={toSvgY(14.6)} width={0.45 * SCALE} height={0.4 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.7" />
 
                 {/* Grupo Electrógeno GE-01 + feeder cable */}
-                <rect x={toSvgX(3.05)} y={toSvgY(12.85)} width={1.5 * SCALE} height={1.1 * SCALE} fill="#fef3c7" stroke="#b45309" strokeWidth="1.8" />
-                <text x={toSvgX(3.8)} y={toSvgY(13.45)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="700" fill="#92400e">
+                <rect x={toSvgX(3.05)} y={toSvgY(12.85)} width={1.5 * SCALE} height={1.1 * SCALE} fill="#fef3c7" stroke="#b45309" strokeWidth="1.5" />
+                <text x={toSvgX(3.8)} y={toSvgY(13.55)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fontWeight="700" fill="#92400e">
                   GE-01
                 </text>
-                <text x={toSvgX(3.8)} y={toSvgY(14.5)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="600" fill="#92400e">
+                <text x={toSvgX(5.0)} y={toSvgY(13.6)} fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="600" fill="#92400e">
                   220V · 60Hz · 1800 RPM
                 </text>
-                <line x1={toSvgX(3.05)} y1={toSvgY(13.4)} x2={toSvgX(2.4)} y2={toSvgY(13.4)} stroke="#b45309" strokeWidth="2.2" strokeDasharray="4 2" />
-                <path d={renderArcConduit(toSvgX(2.4), toSvgY(13.4), toSvgX(1.35), toSvgY(13.8), 10)} fill="none" stroke="#dc2626" strokeWidth="1.3" />
-                <path d={renderArcConduit(toSvgX(1.35), toSvgY(13.8), toSvgX(-1.05), toSvgY(13.7), -12)} fill="none" stroke="#dc2626" strokeWidth="1.3" />
+                <line x1={toSvgX(3.05)} y1={toSvgY(13.4)} x2={toSvgX(2.4)} y2={toSvgY(13.4)} stroke="#b45309" strokeWidth="1.8" strokeDasharray="3 2" />
+                <path d={renderArcConduit(toSvgX(2.4), toSvgY(13.4), toSvgX(1.35), toSvgY(13.8), 6)} fill="none" stroke="#dc2626" strokeWidth="1.1" />
+                <path d={renderArcConduit(toSvgX(1.35), toSvgY(13.8), toSvgX(-1.05), toSvgY(13.7), -7)} fill="none" stroke="#dc2626" strokeWidth="1.1" />
+              </g>
+
+              {/* GALPÓN AVÍCOLA / CORRAL DE POLLOS (20m x 20m: x -10..10, z 21.5..41.5) */}
+              <g>
+                <rect
+                  x={toSvgX(-10.0)}
+                  y={toSvgY(21.5)}
+                  width={20.0 * SCALE}
+                  height={20.0 * SCALE}
+                  fill="#fefce8"
+                  stroke="#92400e"
+                  strokeWidth="2.2"
+                  strokeDasharray="6 3"
+                />
+                {/* Front entrance gate gap */}
+                <line x1={toSvgX(-1.6)} y1={toSvgY(21.5)} x2={toSvgX(1.6)} y2={toSvgY(21.5)} stroke="#fefce8" strokeWidth="3.5" />
+                {/* Sub-panel T-AV */}
+                <rect x={toSvgX(-1.8)} y={toSvgY(21.5) - 3} width="10" height="7" fill="#111827" />
+                <text x={toSvgX(-2.2)} y={toSvgY(21.1)} textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="700" fill="#dc2626">
+                  T-AV
+                </text>
+
+                {/* Nesting / Brooding Boxes (West & East rows) */}
+                {[-8.4, 8.4].map((nx) =>
+                  [23.6, 26.2, 28.8, 31.4, 34.0, 36.6, 39.2].map((nz) => (
+                    <rect
+                      key={`nest-${nx}-${nz}`}
+                      x={toSvgX(nx - 0.5)}
+                      y={toSvgY(nz - 1.1)}
+                      width={1.0 * SCALE}
+                      height={2.2 * SCALE}
+                      fill="#fde68a"
+                      stroke="#92400e"
+                      strokeWidth="0.9"
+                    />
+                  ))
+                )}
+                <text x={toSvgX(-8.4)} y={toSvgY(22.1)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fontWeight="700" fill="#92400e">
+                  NIDOS
+                </text>
+                <text x={toSvgX(8.4)} y={toSvgY(22.1)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fontWeight="700" fill="#92400e">
+                  NIDOS
+                </text>
+
+                {/* Feeders */}
+                {[-2.8, 2.8].map((fx) =>
+                  [24.8, 28.8, 32.8, 36.8].map((fz) => (
+                    <circle
+                      key={`fdr-${fx}-${fz}`}
+                      cx={toSvgX(fx)}
+                      cy={toSvgY(fz)}
+                      r="4.5"
+                      fill="#fee2e2"
+                      stroke="#dc2626"
+                      strokeWidth="1"
+                    />
+                  ))
+                )}
+                <text x={toSvgX(0)} y={toSvgY(31.5)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="700" fill="#78350f">
+                  ZONA DE CRIANZA / COMEDEROS
+                </text>
+
+                {/* Electrical Feeder C-AV connecting T-AV -> AV-INC1..6 */}
+                <path
+                  d={`M ${toSvgX(-1.62)} ${toSvgY(21.65)} L ${toSvgX(-4.5)} ${toSvgY(25.5)} L ${toSvgX(-4.5)} ${toSvgY(37.5)} M ${toSvgX(-4.5)} ${toSvgY(25.5)} L ${toSvgX(4.5)} ${toSvgY(25.5)} L ${toSvgX(4.5)} ${toSvgY(37.5)}`}
+                  fill="none"
+                  stroke="#d97706"
+                  strokeWidth="1.4"
+                  strokeDasharray="5 3"
+                />
+
+                {/* Dimension annotation */}
+                <text x={toSvgX(0)} y={toSvgY(42.3)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#92400e">
+                  GRAN CORRAL / GALPÓN AVÍCOLA (20.00 m × 20.00 m = 400.00 m²)
+                </text>
               </g>
 
               {/* TG + Pozo a Tierra */}
               <g>
-                <rect x={toSvgX(-12.8)} y={toSvgY(1.55)} width="24" height="16" fill="#111827" stroke="#111827" strokeWidth="1.5" />
-                <rect x={toSvgX(-12.8) + 2} y={toSvgY(1.55) + 2} width="10" height="12" fill="#ffffff" />
-                <text x={toSvgX(-12.8) + 12} y={toSvgY(1.55) - 5} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="700" fill="#dc2626">
+                <rect x={toSvgX(-12.8)} y={toSvgY(1.55)} width="14" height="10" fill="#111827" stroke="#111827" strokeWidth="1.2" />
+                <rect x={toSvgX(-12.8) + 1.5} y={toSvgY(1.55) + 1.5} width="5" height="7" fill="#ffffff" />
+                <text x={toSvgX(-12.8) + 7} y={toSvgY(1.55) - 4} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="700" fill="#dc2626">
                   TG (220V)
                 </text>
-                <line x1={toSvgX(-12.5)} y1={toSvgY(1.95)} x2={toSvgX(-12.5)} y2={toSvgY(2.3)} stroke="#15803d" strokeWidth="1.6" />
-                <line x1={toSvgX(-12.7)} y1={toSvgY(2.3)} x2={toSvgX(-12.3)} y2={toSvgY(2.3)} stroke="#15803d" strokeWidth="1.8" />
-                <line x1={toSvgX(-12.63)} y1={toSvgY(2.4)} x2={toSvgX(-12.37)} y2={toSvgY(2.4)} stroke="#15803d" strokeWidth="1.5" />
-                <text x={toSvgX(-12.15)} y={toSvgY(2.45)} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#15803d">
+                <text x={toSvgX(-14.2)} y={toSvgY(2.2)} fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fill="#15803d">
                   PAT &lt;25Ω
                 </text>
               </g>
@@ -430,12 +537,20 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   d={`M ${toSvgX(-12.5)} ${toSvgY(1.75)} L ${toSvgX(h.boardPos[0])} ${toSvgY(1.75)} L ${toSvgX(h.boardPos[0])} ${toSvgY(h.boardPos[1])}`}
                   fill="none"
                   stroke="#0369a1"
-                  strokeWidth="1.4"
-                  strokeDasharray="6 4"
+                  strokeWidth="1.1"
+                  strokeDasharray="4 3"
                 />
               ))}
+              {/* Sub-feeder to T-AV */}
+              <path
+                d={`M ${toSvgX(-12.5)} ${toSvgY(1.75)} L ${toSvgX(-12.5)} ${toSvgY(21.65)} L ${toSvgX(-1.8)} ${toSvgY(21.65)}`}
+                fill="none"
+                stroke="#d97706"
+                strokeWidth="1.2"
+                strokeDasharray="5 3"
+              />
 
-              {/* Three Houses */}
+              {/* Three North Houses */}
               {HOUSES.map((house) => {
                 const hx = toSvgX(house.centerX - house.width / 2);
                 const hz = toSvgY(house.centerZ - house.depth / 2);
@@ -444,11 +559,10 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
 
                 return (
                   <g key={house.id}>
-                    <rect x={hx} y={hz} width={hw} height={hd} fill="#ffffff" stroke="#111827" strokeWidth="3.2" />
+                    <rect x={hx} y={hz} width={hw} height={hd} fill="#ffffff" stroke="#111827" strokeWidth="2.2" />
 
-                    {/* Acotación individual */}
-                    <text x={toSvgX(house.centerX)} y={hz - 8} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="700" fill="#111827">
-                      {house.name.toUpperCase()} (5.20 m × 5.20 m)
+                    <text x={toSvgX(house.centerX)} y={hz - 5} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.2" fontWeight="700" fill="#111827">
+                      {house.boardId} · 5.20×5.20m
                     </text>
 
                     {house.rooms.map((rm) => {
@@ -457,104 +571,63 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                       const rw = (rm.xMax - rm.xMin) * SCALE;
                       const rd = (rm.zMax - rm.zMin) * SCALE;
                       return (
-                        <g key={rm.id}>
-                          <rect x={rx} y={rz} width={rw} height={rd} fill="none" stroke="#94a3b8" strokeWidth="0.6" />
-                          <text x={rx + rw / 2} y={rz + 15} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="600" fill="#475569">
-                            {rm.name.toUpperCase()}
-                          </text>
-                        </g>
+                        <rect key={rm.id} x={rx} y={rz} width={rw} height={rd} fill="none" stroke="#94a3b8" strokeWidth="0.5" />
                       );
                     })}
 
                     {house.id === 'casa1' && (
                       <>
-                        <line x1={toSvgX(-8.1)} y1={toSvgY(-5.2)} x2={toSvgX(-8.1)} y2={toSvgY(-3.5)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(-8.1)} y1={toSvgY(-2.55)} x2={toSvgX(-8.1)} y2={toSvgY(-1.6)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(-8.1)} y1={toSvgY(-0.7)} x2={toSvgX(-8.1)} y2={toSvgY(0.0)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(-8.1)} y1={toSvgY(-2.5)} x2={toSvgX(-6.5)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="2.4" />
-                        <rect x={toSvgX(-7.45)} y={toSvgY(-4.95)} width={1.3 * SCALE} height={1.85 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
-                        <rect x={toSvgX(-10.05)} y={toSvgY(-1.95)} width={1.25 * SCALE} height={0.8 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
-                        <rect x={toSvgX(-10.35)} y={toSvgY(-4.7)} width={1.7 * SCALE} height={0.75 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+                        <line x1={toSvgX(-8.1)} y1={toSvgY(-5.2)} x2={toSvgX(-8.1)} y2={toSvgY(-3.5)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(-8.1)} y1={toSvgY(-2.55)} x2={toSvgX(-8.1)} y2={toSvgY(-1.6)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(-8.1)} y1={toSvgY(-0.7)} x2={toSvgX(-8.1)} y2={toSvgY(0.0)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(-8.1)} y1={toSvgY(-2.5)} x2={toSvgX(-6.5)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="1.6" />
                       </>
                     )}
                     {house.id === 'casa2' && (
                       <>
-                        <line x1={toSvgX(0.1)} y1={toSvgY(-5.2)} x2={toSvgX(0.1)} y2={toSvgY(-4.1)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(0.1)} y1={toSvgY(-3.15)} x2={toSvgX(0.1)} y2={toSvgY(-1.65)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(0.1)} y1={toSvgY(-0.7)} x2={toSvgX(0.1)} y2={toSvgY(0.0)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(-2.6)} y1={toSvgY(-2.5)} x2={toSvgX(-0.8)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="2.4" />
-                        <rect x={toSvgX(-2.25)} y={toSvgY(-1.9)} width={1.8 * SCALE} height={1.25 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
-                        <circle cx={toSvgX(1.35)} cy={toSvgY(-1.55)} r={0.56 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+                        <line x1={toSvgX(0.1)} y1={toSvgY(-5.2)} x2={toSvgX(0.1)} y2={toSvgY(-4.1)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(0.1)} y1={toSvgY(-3.15)} x2={toSvgX(0.1)} y2={toSvgY(-1.65)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(0.1)} y1={toSvgY(-0.7)} x2={toSvgX(0.1)} y2={toSvgY(0.0)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(-2.6)} y1={toSvgY(-2.5)} x2={toSvgX(-0.8)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="1.6" />
                       </>
                     )}
                     {house.id === 'casa3' && (
                       <>
-                        <line x1={toSvgX(5.6)} y1={toSvgY(-2.5)} x2={toSvgX(7.1)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(8.0)} y1={toSvgY(-2.5)} x2={toSvgX(9.0)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(9.9)} y1={toSvgY(-2.5)} x2={toSvgX(10.8)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="2.4" />
-                        <line x1={toSvgX(8.2)} y1={toSvgY(-5.2)} x2={toSvgX(8.2)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="2.4" />
-                        <rect x={toSvgX(6.2)} y={toSvgY(-4.95)} width={1.3 * SCALE} height={1.85 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
-                        <circle cx={toSvgX(6.85)} cy={toSvgY(-1.25)} r={0.56 * SCALE} fill="none" stroke="#94a3b8" strokeWidth="0.9" />
+                        <line x1={toSvgX(5.6)} y1={toSvgY(-2.5)} x2={toSvgX(7.1)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(8.0)} y1={toSvgY(-2.5)} x2={toSvgX(9.0)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(9.9)} y1={toSvgY(-2.5)} x2={toSvgX(10.8)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="1.6" />
+                        <line x1={toSvgX(8.2)} y1={toSvgY(-5.2)} x2={toSvgX(8.2)} y2={toSvgY(-2.5)} stroke="#111827" strokeWidth="1.6" />
                       </>
                     )}
 
-                    {/* Door Swing */}
-                    <rect x={toSvgX(house.doorPos[0] - 0.48)} y={toSvgY(house.doorPos[1]) - 3} width={0.96 * SCALE} height="6" fill="#ffffff" />
-                    <line x1={toSvgX(house.doorPos[0] - 0.48)} y1={toSvgY(house.doorPos[1])} x2={toSvgX(house.doorPos[0] - 0.48)} y2={toSvgY(house.doorPos[1] - 0.9)} stroke="#111827" strokeWidth="1.2" />
-                    <path d={`M ${toSvgX(house.doorPos[0] - 0.48)} ${toSvgY(house.doorPos[1] - 0.9)} A ${0.9 * SCALE} ${0.9 * SCALE} 0 0 1 ${toSvgX(house.doorPos[0] + 0.42)} ${toSvgY(house.doorPos[1])}`} fill="none" stroke="#64748b" strokeWidth="0.9" strokeDasharray="3 3" />
-
                     {/* Distribution Board */}
-                    <g>
-                      <rect x={toSvgX(house.boardPos[0]) - 11} y={toSvgY(house.boardPos[1]) - 5} width="22" height="10" fill="#111827" />
-                      <polygon points={`${toSvgX(house.boardPos[0]) - 11},${toSvgY(house.boardPos[1]) + 5} ${toSvgX(house.boardPos[0]) + 11},${toSvgY(house.boardPos[1]) - 5} ${toSvgX(house.boardPos[0]) + 11},${toSvgY(house.boardPos[1]) + 5}`} fill="#ffffff" stroke="#111827" strokeWidth="1" />
-                      <text x={toSvgX(house.boardPos[0])} y={toSvgY(house.boardPos[1]) - 9} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#dc2626">
-                        {house.boardId}
-                      </text>
-                    </g>
+                    <rect x={toSvgX(house.boardPos[0]) - 6} y={toSvgY(house.boardPos[1]) - 3} width="12" height="6" fill="#111827" />
 
                     {/* Switches */}
                     {house.switches.map((sw) => (
-                      <g key={sw.id}>
-                        <circle cx={toSvgX(sw.x)} cy={toSvgY(sw.z)} r="5.5" fill="#ffffff" stroke="#dc2626" strokeWidth="1.5" />
-                        <line x1={toSvgX(sw.x) + 3.5} y1={toSvgY(sw.z) - 3.5} x2={toSvgX(sw.x) + 9} y2={toSvgY(sw.z) - 9} stroke="#dc2626" strokeWidth="1.4" />
-                        <text x={toSvgX(sw.x) + 11} y={toSvgY(sw.z) - 8} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#dc2626">
-                          {sw.type}({sw.label})
-                        </text>
-                      </g>
+                      <circle key={sw.id} cx={toSvgX(sw.x)} cy={toSvgY(sw.z)} r="2.8" fill="#ffffff" stroke="#dc2626" strokeWidth="1.1" />
                     ))}
                   </g>
                 );
               })}
 
-              {/* Conduits */}
-              <g stroke="#dc2626" strokeWidth="1.4" fill="none">
-                <path d={renderArcConduit(toSvgX(-8.2), toSvgY(-0.25), toSvgX(-9.45), toSvgY(-2.55), 22)} />
-                <path d={renderArcConduit(toSvgX(-9.45), toSvgY(-2.55), toSvgX(-6.85), toSvgY(-3.85), -20)} />
-                <path d={renderArcConduit(toSvgX(-9.45), toSvgY(-2.55), toSvgX(-6.85), toSvgY(-1.25), 18)} />
-                <path d={renderArcConduit(toSvgX(-8.55), toSvgY(-0.22), toSvgX(-8.55), toSvgY(0.14), 10)} strokeDasharray="3 2" />
-                <path d={renderArcConduit(toSvgX(-8.0), toSvgY(-2.75), toSvgX(-6.85), toSvgY(-3.85), -14)} strokeDasharray="3 2" />
-                <path d={renderArcConduit(toSvgX(-8.0), toSvgY(-0.95), toSvgX(-6.85), toSvgY(-1.25), 12)} strokeDasharray="3 2" />
+              {/* Conduits inside North Houses */}
+              <g stroke="#dc2626" strokeWidth="1" fill="none">
+                <path d={renderArcConduit(toSvgX(-8.2), toSvgY(-0.25), toSvgX(-9.45), toSvgY(-2.55), 10)} />
+                <path d={renderArcConduit(toSvgX(-9.45), toSvgY(-2.55), toSvgX(-6.85), toSvgY(-3.85), -10)} />
+                <path d={renderArcConduit(toSvgX(-9.45), toSvgY(-2.55), toSvgX(-6.85), toSvgY(-1.25), 9)} />
 
-                <path d={renderArcConduit(toSvgX(0.0), toSvgY(-0.25), toSvgX(1.35), toSvgY(-2.55), -22)} />
-                <path d={renderArcConduit(toSvgX(1.35), toSvgY(-2.55), toSvgX(-1.25), toSvgY(-1.25), 18)} />
-                <path d={renderArcConduit(toSvgX(-1.25), toSvgY(-1.25), toSvgX(-1.25), toSvgY(-3.85), 18)} />
-                <path d={renderArcConduit(toSvgX(0.45), toSvgY(-0.22), toSvgX(0.45), toSvgY(0.14), -10)} strokeDasharray="3 2" />
-                <path d={renderArcConduit(toSvgX(0.0), toSvgY(-1.45), toSvgX(-1.25), toSvgY(-1.25), -12)} strokeDasharray="3 2" />
-                <path d={renderArcConduit(toSvgX(0.0), toSvgY(-3.2), toSvgX(-1.25), toSvgY(-3.85), 12)} strokeDasharray="3 2" />
+                <path d={renderArcConduit(toSvgX(0.0), toSvgY(-0.25), toSvgX(1.35), toSvgY(-2.55), -10)} />
+                <path d={renderArcConduit(toSvgX(1.35), toSvgY(-2.55), toSvgX(-1.25), toSvgY(-1.25), 9)} />
+                <path d={renderArcConduit(toSvgX(-1.25), toSvgY(-1.25), toSvgX(-1.25), toSvgY(-3.85), 9)} />
 
-                <path d={renderArcConduit(toSvgX(6.0), toSvgY(-0.25), toSvgX(8.2), toSvgY(-1.25), -18)} />
-                <path d={renderArcConduit(toSvgX(8.2), toSvgY(-1.25), toSvgX(6.9), toSvgY(-3.85), 18)} />
-                <path d={renderArcConduit(toSvgX(8.2), toSvgY(-1.25), toSvgX(9.5), toSvgY(-3.85), -18)} />
-                <path d={renderArcConduit(toSvgX(6.45), toSvgY(-0.22), toSvgX(6.3), toSvgY(0.14), 8)} strokeDasharray="3 2" />
-                <path d={renderArcConduit(toSvgX(7.55), toSvgY(-2.65), toSvgX(6.9), toSvgY(-3.85), 12)} strokeDasharray="3 2" />
-                <path d={renderArcConduit(toSvgX(8.45), toSvgY(-2.65), toSvgX(9.5), toSvgY(-3.85), -12)} strokeDasharray="3 2" />
+                <path d={renderArcConduit(toSvgX(6.0), toSvgY(-0.25), toSvgX(8.2), toSvgY(-1.25), -9)} />
+                <path d={renderArcConduit(toSvgX(8.2), toSvgY(-1.25), toSvgX(6.9), toSvgY(-3.85), 9)} />
+                <path d={renderArcConduit(toSvgX(8.2), toSvgY(-1.25), toSvgX(9.5), toSvgY(-3.85), -9)} />
               </g>
 
               {/* Street Lighting Feeder */}
-              <path d={`M ${toSvgX(-12.5)} ${toSvgY(1.85)} L ${toSvgX(-12.5)} ${toSvgY(2.75)} L ${toSvgX(10.5)} ${toSvgY(2.75)}`} fill="none" stroke="#0369a1" strokeWidth="2" strokeDasharray="10 5" />
-              <text x={toSvgX(-7.0)} y={toSvgY(2.62)} fontFamily="IBM Plex Mono, monospace" fontSize="9" fontWeight="600" fill="#0369a1">
-                CIRCUITO C-AP: 2×4 mm² NYY + T (DUCTO HDPE 35mm)
-              </text>
+              <path d={`M ${toSvgX(-12.5)} ${toSvgY(1.85)} L ${toSvgX(-12.5)} ${toSvgY(2.75)} L ${toSvgX(10.5)} ${toSvgY(2.75)}`} fill="none" stroke="#0369a1" strokeWidth="1.4" strokeDasharray="6 3" />
 
               {/* Luminaires */}
               {LUMINAIRES.map((lum) => {
@@ -567,11 +640,11 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   const armEndY = toSvgY(isSouthPole ? 7.75 : 3.85);
                   return (
                     <g key={lum.id}>
-                      <circle cx={cx} cy={cy} r="6.5" fill={isOn ? '#fef3c7' : '#ffffff'} stroke="#0369a1" strokeWidth="2" />
-                      <line x1={cx} y1={cy} x2={cx} y2={armEndY} stroke="#0369a1" strokeWidth="2.2" />
-                      <rect x={cx - 5.5} y={armEndY - 7} width="11" height="14" rx="2" fill={isOn ? '#f59e0b' : '#ffffff'} stroke="#111827" strokeWidth="1.4" />
-                      <text x={cx + 11} y={armEndY + 4} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#0369a1">
-                        {lum.code} ({lum.watts}W)
+                      <circle cx={cx} cy={cy} r="4" fill={isOn ? '#fef3c7' : '#ffffff'} stroke="#0369a1" strokeWidth="1.4" />
+                      <line x1={cx} y1={cy} x2={cx} y2={armEndY} stroke="#0369a1" strokeWidth="1.5" />
+                      <rect x={cx - 3.5} y={armEndY - 4} width="7" height="8" rx="1" fill={isOn ? '#f59e0b' : '#ffffff'} stroke="#111827" strokeWidth="1" />
+                      <text x={cx + 6} y={armEndY + 2} fontFamily="IBM Plex Mono, monospace" fontSize="6.2" fontWeight="700" fill="#0369a1">
+                        {lum.code}
                       </text>
                     </g>
                   );
@@ -580,12 +653,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 if (lum.category === 'braquete') {
                   return (
                     <g key={lum.id}>
-                      <circle cx={cx} cy={cy} r="6" fill={isOn ? '#fef08a' : '#ffffff'} stroke="#dc2626" strokeWidth="1.5" />
-                      <line x1={cx - 4} y1={cy - 4} x2={cx + 4} y2={cy + 4} stroke="#dc2626" strokeWidth="1.3" />
-                      <line x1={cx + 4} y1={cy - 4} x2={cx - 4} y2={cy + 4} stroke="#dc2626" strokeWidth="1.3" />
-                      <text x={cx + 9} y={cy + 12} fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="600" fill="#dc2626">
-                        {lum.code}({lum.switchLabel})
-                      </text>
+                      <circle cx={cx} cy={cy} r="3.6" fill={isOn ? '#fef08a' : '#ffffff'} stroke="#dc2626" strokeWidth="1.2" />
                     </g>
                   );
                 }
@@ -594,25 +662,27 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   <g key={lum.id}>
                     {lum.category === 'panel' ? (
                       <>
-                        <rect x={cx - 8} y={cy - 8} width="16" height="16" fill={isOn ? '#fef9c3' : '#ffffff'} stroke="#dc2626" strokeWidth="1.5" />
-                        <line x1={cx - 8} y1={cy - 8} x2={cx + 8} y2={cy + 8} stroke="#dc2626" strokeWidth="1.2" />
-                        <line x1={cx + 8} y1={cy - 8} x2={cx - 8} y2={cy + 8} stroke="#dc2626" strokeWidth="1.2" />
+                        <rect x={cx - 4.5} y={cy - 4.5} width="9" height="9" fill={isOn ? '#fef9c3' : '#ffffff'} stroke="#dc2626" strokeWidth="1.2" />
+                        <line x1={cx - 4.5} y1={cy - 4.5} x2={cx + 4.5} y2={cy + 4.5} stroke="#dc2626" strokeWidth="0.9" />
+                        <line x1={cx + 4.5} y1={cy - 4.5} x2={cx - 4.5} y2={cy + 4.5} stroke="#dc2626" strokeWidth="0.9" />
                       </>
                     ) : lum.category === 'incandescente' ? (
                       <>
-                        <circle cx={cx} cy={cy} r="7.5" fill={isOn ? '#fde047' : '#ffffff'} stroke="#b45309" strokeWidth="1.6" />
-                        <circle cx={cx} cy={cy} r="2.8" fill="none" stroke="#b45309" strokeWidth="1.3" />
+                        <circle cx={cx} cy={cy} r={lum.houseId === 'galpon' ? 6 : 4.5} fill={isOn ? '#fde047' : '#ffffff'} stroke="#b45309" strokeWidth="1.4" />
+                        <circle cx={cx} cy={cy} r="2" fill="none" stroke="#b45309" strokeWidth="1" />
+                        {lum.houseId === 'galpon' && (
+                          <text x={cx} y={cy + 14} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fontWeight="700" fill="#92400e">
+                            {lum.code} (150W)
+                          </text>
+                        )}
                       </>
                     ) : (
                       <>
-                        <circle cx={cx} cy={cy} r="8" fill={isOn ? '#fef9c3' : '#ffffff'} stroke="#dc2626" strokeWidth="1.5" />
-                        <line x1={cx - 5.5} y1={cy - 5.5} x2={cx + 5.5} y2={cy + 5.5} stroke="#dc2626" strokeWidth="1.2" />
-                        <line x1={cx + 5.5} y1={cy - 5.5} x2={cx - 5.5} y2={cy + 5.5} stroke="#dc2626" strokeWidth="1.2" />
+                        <circle cx={cx} cy={cy} r="4.5" fill={isOn ? '#fef9c3' : '#ffffff'} stroke="#dc2626" strokeWidth="1.2" />
+                        <line x1={cx - 3} y1={cy - 3} x2={cx + 3} y2={cy + 3} stroke="#dc2626" strokeWidth="0.9" />
+                        <line x1={cx + 3} y1={cy - 3} x2={cx - 3} y2={cy + 3} stroke="#dc2626" strokeWidth="0.9" />
                       </>
                     )}
-                    <text x={cx} y={cy + 18} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="700" fill="#111827">
-                      {lum.code} ({lum.watts}W · {lum.switchLabel})
-                    </text>
                   </g>
                 );
               })}
@@ -659,17 +729,17 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               <rect x="780" y="675" width="380" height="165" fill="#ffffff" stroke="#111827" strokeWidth="1.2" />
               <line x1="780" y1="712" x2="1160" y2="712" stroke="#111827" strokeWidth="1" />
               <line x1="780" y1="785" x2="1160" y2="785" stroke="#111827" strokeWidth="1" />
-              <text x="970" y="698" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight="700" fill="#111827">
-                MEMBRETE TÉCNICO — MUNDO 3D MEJÍA SAC
+              <text x="970" y="698" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fontWeight="700" fill="#111827">
+                PRESENTACIÓN DE PLANOS ELÉCTRICOS
               </text>
               <text x="795" y="732" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#111827">
-                PROYECTO: ILUMINACIÓN RESIDENCIAL Y VIAL (PERÚ)
+                PROYECTO: RESIDENCIAL, VIAL Y GALPÓN AVÍCOLA
               </text>
               <text x="795" y="750" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fill="#334155">
                 NORMATIVA: CNE-UTILIZACIÓN / RNE EM.010 / DGE-MEM
               </text>
               <text x="795" y="768" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fill="#334155">
-                ESCALA: 1:50 REFERENCIAL · TENSIÓN: 220V ~ 60Hz
+                ESCALA REFERENCIAL · TENSIÓN: 220V ~ 60Hz
               </text>
               <text x="795" y="806" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#dc2626">
                 LÁMINA: IE-02 · PLANTA DE ALUMBRADO ACOTADA
@@ -769,29 +839,30 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   </text>
 
                   {/* Busbar */}
-                  <line x1="48" y1="112" x2="585" y2="112" stroke="#111827" strokeWidth="2.8" />
+                  <line x1="48" y1="112" x2="604" y2="112" stroke="#111827" strokeWidth="2.8" />
 
                   {[
-                    { x: 92, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: `${c1Watts} W Casa 01`, color: '#dc2626' },
-                    { x: 204, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: `${c2Watts} W Casa 02`, color: '#dc2626' },
-                    { x: 316, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW-80', load: `${c3Watts} W Casa 03`, color: '#dc2626' },
-                    { x: 428, label: 'C-GEN (GE-01)', desc: '220V · 60Hz 1800RPM', wire: '2×4mm² NYY', load: `${leyWatts} W Leyder`, color: '#d97706' },
-                    { x: 545, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: `${apWatts} W ${apLums.length} Postes`, color: '#0369a1' },
+                    { x: 68, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c1Watts} W Casa 1`, color: '#dc2626' },
+                    { x: 168, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c2Watts} W Casa 2`, color: '#dc2626' },
+                    { x: 268, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c3Watts} W Casa 3`, color: '#dc2626' },
+                    { x: 368, label: 'C-GEN (GE-01)', desc: '220V · 1800RPM', wire: '2×4mm² NYY', load: `${leyWatts} W Calamina`, color: '#d97706' },
+                    { x: 472, label: 'C-AV (T-AV)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${avWatts} W Galpón`, color: '#b45309' },
+                    { x: 578, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: `${apWatts} W ${apLums.length} Postes`, color: '#0369a1' },
                   ].map((br) => (
                     <g key={br.label}>
                       <line x1={br.x} y1="112" x2={br.x} y2="178" stroke={br.color} strokeWidth="1.8" />
                       <path d={`M ${br.x} 130 Q ${br.x + 10} 138 ${br.x} 146`} fill="none" stroke={br.color} strokeWidth="1.8" />
                       <polygon points={`${br.x - 4},176 ${br.x + 4},176 ${br.x},184`} fill={br.color} />
-                      <text x={br.x} y="198" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill={br.color}>
+                      <text x={br.x} y="198" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill={br.color}>
                         {br.label}
                       </text>
-                      <text x={br.x} y="211" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fill="#334155">
+                      <text x={br.x} y="211" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.3" fill="#334155">
                         {br.desc}
                       </text>
-                      <text x={br.x} y="223" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fill="#334155">
+                      <text x={br.x} y="223" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.3" fill="#334155">
                         {br.wire}
                       </text>
-                      <text x={br.x} y="235" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#111827">
+                      <text x={br.x} y="235" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.8" fontWeight="700" fill="#111827">
                         {br.load}
                       </text>
                     </g>
