@@ -1,6 +1,7 @@
 import React from 'react';
-import { Power, ShieldCheck, X, Zap, RadioTower, Wind, Cpu } from 'lucide-react';
+import { BatteryCharging, Power, ShieldCheck, X, Zap, RadioTower, Wind, Cpu } from 'lucide-react';
 import {
+  EV_STATION_SPEC,
   GENERATOR_SPEC,
   HV_TOWER_SPEC,
   SUBSTATION_SPEC,
@@ -12,6 +13,10 @@ interface EquipmentInspectorProps {
   equipment: EquipmentType;
   generatorOn: boolean;
   onToggleGenerator: () => void;
+  evChargingOn?: boolean;
+  evSoc?: number;
+  evSessionKwh?: number;
+  onToggleEvCharging?: () => void;
   onClose: () => void;
 }
 
@@ -19,6 +24,10 @@ export const EquipmentInspector: React.FC<EquipmentInspectorProps> = ({
   equipment,
   generatorOn,
   onToggleGenerator,
+  evChargingOn = true,
+  evSoc = 64.0,
+  evSessionKwh = 0.0,
+  onToggleEvCharging,
   onClose,
 }) => {
   if (equipment === 'generator') {
@@ -276,6 +285,146 @@ export const EquipmentInspector: React.FC<EquipmentInspectorProps> = ({
             </div>
             <p className="text-slate-300 leading-relaxed">{SUBSTATION_SPEC.description}</p>
             <p className="text-[11px] text-slate-400 font-mono">{SUBSTATION_SPEC.normRef}</p>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
+  if (equipment === 'ev-charger') {
+    const activeKw = evChargingOn ? EV_STATION_SPEC.fastDcKw : 0.0;
+    const activeDcAmps = evChargingOn ? 125.0 : 0.0;
+    const hourlySoles = activeKw * EV_STATION_SPEC.tariffSolesKwh;
+    const sessionSoles = evSessionKwh * EV_STATION_SPEC.tariffSolesKwh;
+    const clampedSoc = Math.min(100, Math.max(0, evSoc));
+
+    return (
+      <aside
+        aria-label="Ficha técnica y telemetría de la estación de carga EV"
+        className="w-full max-w-md rounded-xl border border-emerald-500/45 bg-slate-950/95 text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-xs text-emerald-400 font-mono tabular-nums">
+              <span>{EV_STATION_SPEC.code}</span>
+              <span aria-hidden="true">·</span>
+              <span>Tablero {EV_STATION_SPEC.panelCode}</span>
+              <span aria-hidden="true">·</span>
+              <span>{EV_STATION_SPEC.bayDimensionsM}</span>
+            </div>
+            <h3 className="mt-1 text-base font-semibold text-white leading-snug">
+              {EV_STATION_SPEC.name}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Bahía de electromovilidad Tesla · Acometida 380V 3Φ ~ 60Hz (CNE Sec. 080)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar ficha de estación de carga EV"
+            className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto px-5 py-4 space-y-3.5 text-xs">
+          {onToggleEvCharging && (
+            <button
+              type="button"
+              onClick={onToggleEvCharging}
+              className={`w-full inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+                evChargingOn
+                  ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                  : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+              }`}
+            >
+              <Power className="h-4 w-4" />
+              <span>{evChargingOn ? 'Detener Carga' : 'Iniciar Carga'}</span>
+            </button>
+          )}
+
+          {/* Battery SOC progress bar */}
+          <div className="rounded-lg border border-slate-800 bg-slate-900/85 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
+                <BatteryCharging className="h-4 w-4 shrink-0" />
+                <span>Estado de Batería Tesla (SOC)</span>
+              </span>
+              <span className="font-mono text-sm font-bold text-white tabular-nums">
+                {clampedSoc.toFixed(1)}%
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 ${
+                  evChargingOn ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+                style={{ width: `${clampedSoc}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 tabular-nums">
+              <span>{evChargingOn ? 'Carga rápida DC activa' : 'Sesión en pausa'}</span>
+              <span>Energía: {evSessionKwh.toFixed(3)} kWh</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5">
+              <div className="text-slate-400">Potencia Instantánea DC</div>
+              <div className="mt-0.5 font-mono text-sm font-bold text-emerald-300 tabular-nums">
+                {activeKw.toFixed(1)} kW DC
+              </div>
+              <div className="mt-0.5 text-[10px] font-mono text-slate-400">
+                Modo AC alt.: {EV_STATION_SPEC.semiFastAcKw.toFixed(1)} kW
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5">
+              <div className="text-slate-400">Tensión y Corriente DC</div>
+              <div className="mt-0.5 font-mono text-sm font-bold text-sky-300 tabular-nums">
+                {evChargingOn ? '400 V DC' : '0 V DC'} · {activeDcAmps.toFixed(1)} A
+              </div>
+              <div className="mt-0.5 text-[10px] font-mono text-slate-400">
+                Entrada: 380V 3Φ ~ 60Hz
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5">
+              <div className="text-slate-400">Costo / Hora (BT5B)</div>
+              <div className="mt-0.5 font-mono text-sm font-bold text-amber-300 tabular-nums">
+                S/ {hourlySoles.toFixed(2)} / h
+              </div>
+              <div className="mt-0.5 text-[10px] font-mono text-slate-400">
+                Tarifa: S/ {EV_STATION_SPEC.tariffSolesKwh.toFixed(2)} / kWh
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2.5">
+              <div className="text-slate-400">Acumulado de Sesión</div>
+              <div className="mt-0.5 font-mono text-sm font-bold text-white tabular-nums">
+                S/ {sessionSoles.toFixed(2)}
+              </div>
+              <div className="mt-0.5 text-[10px] font-mono text-slate-400">
+                {evSessionKwh.toFixed(3)} kWh entregados
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-3 space-y-1">
+            <div className="flex items-center gap-1.5 font-medium text-sky-300">
+              <Zap className="h-3.5 w-3.5 shrink-0" />
+              <span>Alimentación y Protecciones (Tablero {EV_STATION_SPEC.panelCode})</span>
+            </div>
+            <p className="text-slate-200">{EV_STATION_SPEC.supplyAc}</p>
+            <p className="text-slate-300 font-mono text-[11px]">{EV_STATION_SPEC.protection}</p>
+          </div>
+
+          <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 font-medium text-emerald-400">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>Descripción Técnica y Normativa CNE Perú</span>
+            </div>
+            <p className="text-slate-300 leading-relaxed">{EV_STATION_SPEC.description}</p>
+            <p className="text-[11px] text-slate-400 font-mono">{EV_STATION_SPEC.normRef}</p>
           </div>
         </div>
       </aside>

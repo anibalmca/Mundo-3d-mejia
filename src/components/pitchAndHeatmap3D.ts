@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LUMINAIRES } from '../data/lightingData';
 
-export const MAX_HEATMAP_LIGHTS = 36;
+export const MAX_HEATMAP_LIGHTS = 40;
 
 export interface PlayerAnimRig {
   group: THREE.Group;
@@ -690,10 +690,10 @@ export function createPhotometricLuxHeatmap(): HeatmapRig {
     `,
   });
 
-  // Plane covering entire interactive complex (x: -28..72, z: -14..82)
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(100, 96), material);
+  // Plane covering entire interactive complex including EV bay north extension (x: -30..74, z: -24..84)
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(104, 108), material);
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(22, 0.11, 34);
+  mesh.position.set(22, 0.11, 30);
   mesh.renderOrder = 3;
   mesh.visible = false;
 
@@ -754,6 +754,10 @@ export function updatePhotometricLuxHeatmap(
     } else if (lum.houseId === 'galpon') {
       targetLux = isOn ? 78.0 : 0.0;
       radiusSq = 14.0;
+    } else if (lum.houseId === 'ev') {
+      // 2 canopy LEDs overlapping to ~190-235 lx across the 6.4m x 9.2m EV charging bay
+      targetLux = isOn ? 145.0 : 0.0;
+      radiusSq = 12.5;
     } else if (lum.category === 'braquete') {
       targetLux = isOn ? lum.achievedLux * 1.05 : 0.0;
       radiusSq = 3.2;

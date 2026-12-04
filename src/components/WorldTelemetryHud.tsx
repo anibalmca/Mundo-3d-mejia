@@ -1,12 +1,15 @@
 import React from 'react';
 import { Flame, Gauge, ShieldCheck, X, Zap } from 'lucide-react';
-import { LUMINAIRES, SUBSTATION_LIGHTING_WATTS } from '../data/lightingData';
+import { EV_STATION_SPEC, LUMINAIRES, SUBSTATION_LIGHTING_WATTS } from '../data/lightingData';
 
 interface WorldTelemetryHudProps {
   showLuxHeatmap: boolean;
   showPowerMeter: boolean;
   luminaireStates: Record<string, boolean>;
   generatorOn: boolean;
+  evChargingOn?: boolean;
+  evSoc?: number;
+  evSessionKwh?: number;
   onCloseHeatmap: () => void;
   onClosePowerMeter: () => void;
 }
@@ -19,6 +22,9 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
   showPowerMeter,
   luminaireStates,
   generatorOn,
+  evChargingOn = true,
+  evSoc = 64.0,
+  evSessionKwh = 0.0,
   onCloseHeatmap,
   onClosePowerMeter,
 }) => {
@@ -29,6 +35,7 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
   let streetW = 0;
   let barnW = 0;
   let pitchW = 0;
+  let evCanopyW = 0;
 
   for (const lum of LUMINAIRES) {
     const rawOn = luminaireStates[lum.id] ?? true;
@@ -42,6 +49,8 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
       barnW += lum.watts;
     } else if (lum.houseId === 'cancha') {
       pitchW += lum.watts;
+    } else if (lum.houseId === 'ev') {
+      evCanopyW += lum.watts;
     } else {
       residentialW += lum.watts;
     }
@@ -49,10 +58,14 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
 
   const anyLightActive = Object.values(luminaireStates).some(Boolean);
   const substationW = anyLightActive ? SUBSTATION_LIGHTING_WATTS : 0;
+  const evChargerW = evChargingOn ? EV_STATION_SPEC.fastDcKw * 1000 : 0;
+  const evTotalW = evChargerW + evCanopyW;
 
-  const totalWatts = residentialW + streetW + barnW + pitchW + substationW;
+  const totalWatts = residentialW + streetW + barnW + pitchW + substationW + evTotalW;
   const maxWatts =
-    LUMINAIRES.reduce((acc, lum) => acc + lum.watts, 0) + SUBSTATION_LIGHTING_WATTS;
+    LUMINAIRES.reduce((acc, lum) => acc + lum.watts, 0) +
+    SUBSTATION_LIGHTING_WATTS +
+    EV_STATION_SPEC.fastDcKw * 1000;
   const totalKw = totalWatts / 1000;
   const loadPct = maxWatts > 0 ? Math.min(100, Math.round((totalWatts / maxWatts) * 100)) : 0;
 
@@ -68,7 +81,7 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
   const solesPerMonth = kwhPerMonth * TARIFA_BT5B_SOLES_KWH;
 
   return (
-    <div className="pointer-events-none fixed top-16 left-3 bottom-24 z-20 flex flex-col gap-2.5 overflow-y-auto pr-1 max-w-[calc(100vw-24px)] sm:w-[320px]">
+    <div className="pointer-events-none fixed top-16 left-3 bottom-24 z-20 flex flex-col gap-2.5 overflow-y-auto pr-1 max-w-[calc(100vw-24px)] sm:w-[330px]">
       {showPowerMeter && (
         <section
           aria-label="Medidor de consumo eléctrico y facturación en tiempo real"
@@ -81,7 +94,7 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
                 <span>Analizador Digital · Medidor kW</span>
               </div>
               <p className="mt-0.5 text-[11px] text-slate-400">
-                Telemetría activa del sistema 220V ~ 60Hz (Perú)
+                Telemetría 220V 1Φ + Estación EV 380V 3Φ (Perú)
               </p>
             </div>
             <button
@@ -107,7 +120,7 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
             </div>
 
             <div className="rounded-lg border border-slate-800 bg-slate-900/90 p-2.5">
-              <div className="text-[11px] text-slate-400">Potencia Instantánea</div>
+              <div className="text-[11px] text-slate-400">Potencia Total Sistema</div>
               <div className="mt-0.5 font-mono text-sm font-bold text-white tabular-nums">
                 {totalWatts.toLocaleString('es-PE')} W
               </div>
@@ -115,6 +128,18 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
                 {totalKw.toFixed(3)} kW
               </div>
             </div>
+          </div>
+
+          {/* EV Tesla Supercharger Live Bar */}
+          <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/25 px-2.5 py-2 text-[11px] font-mono tabular-nums flex items-center justify-between gap-2">
+            <span className={evChargingOn ? 'text-emerald-300 font-semibold' : 'text-amber-300 font-semibold'}>
+              {evChargingOn
+                ? `EV Tesla: ${(evChargerW / 1000).toFixed(1)} kW (${evSoc.toFixed(1)}%)`
+                : `EV Tesla en espera (${evSoc.toFixed(1)}%)`}
+            </span>
+            <span className="text-slate-300">
+              {evSessionKwh.toFixed(2)} kWh
+            </span>
           </div>
 
           {/* Load Status Bar */}
@@ -141,12 +166,13 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
                 style={{ width: `${loadPct}%` }}
               />
             </div>
-            <div className="grid grid-cols-5 gap-1 pt-1 text-[10px] font-mono text-slate-400 tabular-nums">
+            <div className="grid grid-cols-3 gap-x-2 gap-y-0.5 pt-1 text-[10px] font-mono text-slate-400 tabular-nums">
               <div>Viv: {residentialW}W</div>
               <div>Vial: {streetW}W</div>
               <div>Avíc: {barnW}W</div>
               <div>Canch: {pitchW}W</div>
               <div>SE01: {substationW}W</div>
+              <div className="text-emerald-300">EV: {(evTotalW / 1000).toFixed(2)}kW</div>
             </div>
           </div>
 
@@ -232,6 +258,7 @@ export const WorldTelemetryHud: React.FC<WorldTelemetryHudProps> = ({
             <div className="grid grid-cols-1 gap-0.5 font-mono text-[10px] tabular-nums text-slate-300">
               <div>· Viviendas (Dorm./Sala/Coc.): 100 - 300 lx</div>
               <div>· Vía pública residencial (DGE): 15 - 30 lx</div>
+              <div>· Estación Carga EV (Sec. 080): 150 - 250 lx</div>
               <div>· Subestación SE-01 / Industrial: 200 - 300 lx</div>
               <div>· Cancha deportiva recreativa: 200 - 300 lx</div>
             </div>

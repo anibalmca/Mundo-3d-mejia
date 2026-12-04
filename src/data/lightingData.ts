@@ -9,7 +9,7 @@ export type LuminaireCategory =
 export interface LuminaireSpec {
   id: string;
   code: string;
-  houseId: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'galpon' | 'calle' | 'cancha';
+  houseId: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'galpon' | 'calle' | 'cancha' | 'ev';
   houseLabel: string;
   roomLabel: string;
   name: string;
@@ -172,6 +172,29 @@ export const CANCHA_SPEC = {
   center: [41.5, 0, 61.5] as [number, number, number],
   bounds: { xMin: 27.5, xMax: 55.5, zMin: 52.5, zMax: 70.5 },
   requiredLux: '200 - 300 lx (Deportivo recreativo EM.010)',
+};
+
+export const EV_STATION_SPEC = {
+  id: 'ev-charger' as const,
+  code: 'EV-01',
+  panelCode: 'T-EV',
+  circuitId: 'C-EV',
+  name: 'Mini Estación de Carga Rápida Vehículo Eléctrico (Tesla Supercharger)',
+  bayDimensionsM: '6.40 m × 9.20 m',
+  bayAreaSqm: 58.88,
+  center: [23.4, 0, -15.1] as [number, number, number],
+  bounds: { xMin: 20.2, xMax: 26.6, zMin: -19.7, zMax: -10.5 },
+  fastDcKw: 50.0,
+  semiFastAcKw: 22.0,
+  supplyAc: '380 V Trifásico ~ 60 Hz (Acometida 3×16 mm² N2XOH + T)',
+  outputDc: '400 V DC · 125.0 A máx.',
+  protection: 'ITM 3×100 A · Diferencial Tipo B 30 mA · Pozo a Tierra R < 5 Ω',
+  tariffSolesKwh: 0.72,
+  tariffLabel: 'Tarifa referencial BT5B / Electromovilidad: S/ 0.72 / kWh (OSINERGMIN / Electro Oriente)',
+  normRef:
+    'Código Nacional de Electricidad - Utilización Sección 080 / Sec. 060 (Circuitos dedicados para carga de vehículos eléctricos, protección diferencial Tipo B y puesta a tierra < 5 Ω)',
+  description:
+    'Mini estación de electromovilidad cubierta con marquesina metálica de dos apoyos e iluminación LED cenital, equipada con pedestal cargador rápido DC estilo Tesla Supercharger y tablero NEMA 3R con medidor digital. Opera desde acometida trifásica dedicada de 380 V / 60 Hz rectificada a 400 V DC hasta 50.0 kW (125 A) o modo trifásico AC de 22.0 kW, cumpliendo el Código Nacional de Electricidad - Utilización (Sección 080), protección diferencial Tipo B contra fugas en corriente continua y pozo a tierra independiente menor a 5 ohmios.',
 };
 
 export const SUBSTATION_SPEC: SubstationSpec = {
@@ -1082,6 +1105,42 @@ export const LUMINAIRES: LuminaireSpec[] = [
     lightColorHex: '#eff6ff',
     description:
       'Reflector LED exterior de alta potencia (200 W, 26,000 lúmenes, 130 lm/W) montado a 8.20 m sobre poste metálico galvanizado en las esquinas de la cancha sintética recreativa. Su óptica asimétrica en 5700K con grado hermético IP66 e IK09 proyecta luz uniforme hacia el centro del campo evitando deslumbramiento a jugadores, cumpliendo 265 lux promedio según la Norma EM.010 del RNE y el Código Nacional de Electricidad del Perú.',
+  })),
+
+  // ESTACIÓN DE CARGA EV TESLA (2 LUMINARIAS LED CENITALES EN MARQUESINA)
+  ...[
+    { id: 'ev-led1', code: 'EV-L1', zone: 'Marquesina Norte EV', pos: [23.4, 3.14, -16.4] as [number, number, number] },
+    { id: 'ev-led2', code: 'EV-L2', zone: 'Marquesina Sur EV', pos: [23.4, 3.14, -13.8] as [number, number, number] },
+  ].map((item) => ({
+    id: item.id,
+    code: item.code,
+    houseId: 'ev' as const,
+    houseLabel: 'Estación Carga EV',
+    roomLabel: item.zone,
+    name: 'Luminaria Lineal LED Hermética Marquesina 40W',
+    model: 'MS-CAN40-5K',
+    type: 'Luminaria Lineal LED IP65',
+    category: 'panel' as const,
+    watts: 40,
+    lumens: 4800,
+    kelvin: 5000,
+    kelvinLabel: '5000K (Blanco Día Estación EV)',
+    cri: 84,
+    ipIk: 'IP65 / IK08',
+    powerFactor: 0.95,
+    mountingHeightM: 3.14,
+    requiredLux: '150 - 250 lx (Carga EV)',
+    achievedLux: 215,
+    normBody: 'Reglamento Nacional de Edificaciones - Norma EM.010 y CNE-Utilización Sec. 080',
+    normRef: 'RNE Norma EM.010 — Estacionamientos cubiertos y áreas de recarga vehicular (150-250 lx) y CNE Sec. 080',
+    priceSoles: 145,
+    circuitId: 'C-EV',
+    switchLabel: 'EV',
+    switchType: 'fotocelda' as const,
+    position: item.pos,
+    lightColorHex: '#e8f6ff',
+    description:
+      'Luminaria lineal LED hermética de 40 W (4,800 lúmenes, 5000 K) instalada bajo el techo inclinado de la marquesina de carga vehicular EV para iluminar el sedán eléctrico, el pedestal Supercharger y el tablero de medición en horario de atardecer y noche. Su carcasa estanca IP65 / IK08 y difusor prismático garantizan entre 180 y 235 lux sobre el pavimento de la bahía, cumpliendo la Norma EM.010 del RNE y la Sección 080 del Código Nacional de Electricidad del Perú.',
   })),
 ];
 

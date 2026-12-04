@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { LUMINAIRES } from '../data/lightingData';
+import { EV_STATION_SPEC, LUMINAIRES } from '../data/lightingData';
 import { LumenCalcResult } from './lumenCalculator';
 
 function rasterizeSvgToPng(svgEl: SVGSVGElement, width: number, height: number): Promise<string> {
@@ -97,13 +97,13 @@ export async function exportNeighborhoodPdf(
   doc.setFontSize(8.0);
   doc.setTextColor(51, 65, 85);
   const descLines = doc.splitTextToSize(
-    'El proyecto Presentación de planos eléctricos (Colaboraciones Mejía / Leyder) abarca el diseño BT (220V ~ 60Hz) de 3 viviendas (5.20x5.20m), vivienda calamina (4.80x4.80m) con GE-01, galpón avícola (20x20m), cancha sintética CD-01 (28x18m = 504 m², 4x200W LED) y alumbrado vial; integrado al Parque Eólico (AE-01/02, 4 MW) y SE-01 (28x29m, 60/22.9kV · 10/12.5 MVA).',
+    'El proyecto Presentación de planos eléctricos (Colaboraciones Mejía / Leyder) abarca BT (220V 1F / 380V 3F, 60Hz): 3 viviendas (5.20x5.20m), vivienda calamina (4.80x4.80m) con GE-01, galpón avícola (20x20m), cancha CD-01 (28x18m = 504 m², 4x200W LED), alumbrado vial y Mini Estación Tesla Supercharger EV-01 (6.40x9.20m, 50.0 kW DC); integrado al Parque Eólico (4 MW) y SE-01 (60/22.9kV · 10/12.5 MVA).',
     120
   );
   doc.text(descLines, 20, 61);
 
   const normLines = doc.splitTextToSize(
-    '• CNE Utilización y Suministro (Perú): Circuitos BT en 2x2.5 mm² TW-80, caída <= 2.5%, puesta a tierra (Sec. 060) y distancias de seguridad AT/MT en SE-01.\n• RNE EM.010: Iluminancias mínimas (Dormitorios 100-150 lx, Salas 200 lx, Cocinas 200-300 lx).\n• DGE/MEM Vías Públicas: Iluminancia 10-15 lx y uniformidad >= 0.40 con LED viales de 70W y 4 reflectores internos en SE-01.',
+    '• CNE Utilización y Suministro (Perú): Circuitos BT en 2x2.5 mm² TW-80, caída <= 2.5%, puesta a tierra (Sec. 060) y carga vehicular EV (Sec. 080, Tipo B).\n• RNE EM.010: Iluminancias mínimas (Dormitorios 100-150 lx, Salas 200 lx, Cocinas 200-300 lx, Estación EV 150-250 lx).\n• DGE/MEM Vías Públicas: Iluminancia 10-15 lx y uniformidad >= 0.40 con LED viales de 70W y 4 reflectores internos en SE-01.',
     123
   );
   doc.text(normLines, 154, 61);
@@ -133,8 +133,16 @@ export async function exportNeighborhoodPdf(
   const apW = apList.reduce((s, l) => s + l.watts, 0);
   const canchaList = LUMINAIRES.filter((l) => l.houseId === 'cancha');
   const canchaW = canchaList.reduce((s, l) => s + l.watts, 0);
-  const totalW = c1W + c2W + c3W + leyW + avW + apW + canchaW;
-  const totalAmps = (totalW / (220 * 0.96)).toFixed(2);
+  const evList = LUMINAIRES.filter((l) => l.houseId === 'ev');
+  const evLightW = evList.reduce((s, l) => s + l.watts, 0);
+  const evChargerW = EV_STATION_SPEC.fastDcKw * 1000;
+  const evTotalW = evChargerW + evLightW;
+  const lightingTotalW = c1W + c2W + c3W + leyW + avW + apW + canchaW + evLightW;
+  const totalW = lightingTotalW + evChargerW;
+  const totalAmps = (
+    lightingTotalW / (220 * 0.96) +
+    evTotalW / (Math.sqrt(3) * 380 * 0.96)
+  ).toFixed(2);
 
   const cRows = [
     ['C-1 (TD-1)', 'Alumbrado Interior + Ingreso Casa 01', '4', `${c1W} W`, '1.00', `${c1W} W`, `${(c1W / (220 * 0.92)).toFixed(2)} A`, '2x15A + ID 30mA · 2x2.5mm2 TW-80'],
@@ -144,36 +152,37 @@ export async function exportNeighborhoodPdf(
     ['C-AV (T-AV)', `Galpón Avícola (${avList.length} Incandescentes 150W)`, `${avList.length}`, `${avW} W`, '1.00', `${avW} W`, `${(avW / 220).toFixed(2)} A`, '2x20A + ID 30mA · 2x4.0mm2 NYY+T'],
     ['C-AP (Vial)', `Alumbrado Público Vial ${apList.length} Postes LED`, `${apList.length}`, `${apW} W`, '1.00', `${apW} W`, `${(apW / (220 * 0.96)).toFixed(2)} A`, '2x20A + Fotocelda · 2x4.0mm2 NYY+T'],
     ['C-DEP (T-CD)', `Cancha Sintética CD-01 (${canchaList.length} Reflectores 200W)`, `${canchaList.length}`, `${canchaW} W`, '1.00', `${canchaW} W`, `${(canchaW / (220 * 0.96)).toFixed(2)} A`, '2x20A + ID 30mA · 2x4.0mm2 NYY+T'],
+    ['C-EV (T-EV)', `Estación Carga Rápida EV-01 (50kW DC + ${evList.length} LED)`, `${evList.length}`, `${evTotalW} W`, '1.00', `${evTotalW} W`, `${(evTotalW / (Math.sqrt(3) * 380 * 0.96)).toFixed(2)} A`, '3x100A + Tipo B · 3x16mm2 N2XOH+T'],
   ];
 
-  cy += 6.2;
+  cy += 6.0;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.6);
+  doc.setFontSize(7.4);
   cRows.forEach((r, idx) => {
     if (idx % 2 === 1) {
       doc.setFillColor(248, 250, 252);
-      doc.rect(16, cy - 4.0, pageW - 32, 6.0, 'F');
+      doc.rect(16, cy - 3.8, pageW - 32, 5.4, 'F');
     }
     doc.setTextColor(15, 23, 42);
     r.forEach((val, i) => doc.text(val, cXs[i] + 1.5, cy));
-    cy += 6.0;
+    cy += 5.4;
   });
 
   doc.setFillColor(226, 232, 240);
-  doc.rect(16, cy - 4.0, pageW - 32, 6.8, 'F');
+  doc.rect(16, cy - 3.8, pageW - 32, 6.2, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.text('TOTAL GENERAL CONJUNTO (ITM GENERAL 2x40A)', 17.5, cy);
+  doc.text('TOTAL GENERAL CONJUNTO (BT + EV)', 17.5, cy);
   doc.text(`${LUMINAIRES.length}`, cXs[2] + 1.5, cy);
   doc.text(`${totalW} W`, cXs[3] + 1.5, cy);
   doc.text('1.00', cXs[4] + 1.5, cy);
   doc.text(`${totalW} W`, cXs[5] + 1.5, cy);
   doc.text(`${totalAmps} A`, cXs[6] + 1.5, cy);
-  doc.text('Acometida 2x10mm2 NHX-90 + GE-01 + PAT', cXs[7] + 1.5, cy);
+  doc.text('Acometida 2x10mm2 + 3x16mm2 N2XOH + PAT', cXs[7] + 1.5, cy);
 
-  cy += 8.8;
+  cy += 8.2;
   doc.setFillColor(240, 249, 255);
   doc.setDrawColor(14, 116, 144);
-  doc.rect(16, cy - 4.5, pageW - 32, 11, 'FD');
+  doc.rect(16, cy - 4.2, pageW - 32, 10.5, 'FD');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.0);
   doc.setTextColor(3, 105, 161);
@@ -232,13 +241,13 @@ export async function exportNeighborhoodPdf(
   doc.setTextColor(255, 255, 255);
   headers.forEach((h, i) => doc.text(h, colXs[i] + 1, y));
 
-  y += 4.1;
+  y += 4.0;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.0);
+  doc.setFontSize(5.85);
   LUMINAIRES.forEach((lum, idx) => {
     if (idx % 2 === 0) {
       doc.setFillColor(248, 250, 252);
-      doc.rect(13, y - 2.45, pageW - 26, 3.3, 'F');
+      doc.rect(13, y - 2.3, pageW - 26, 3.1, 'F');
     }
     doc.setTextColor(15, 23, 42);
     const row = [
@@ -253,15 +262,15 @@ export async function exportNeighborhoodPdf(
       `${lum.category === 'vial' ? 'DGE/MEM' : 'EM.010'} (${lum.requiredLux})`.slice(0, 26),
     ];
     row.forEach((cell, i) => doc.text(cell, colXs[i] + 1, y));
-    y += 3.3;
+    y += 3.1;
   });
 
   // Lower half of Page 3: Unifilar SVG (left) + Memoria de Cálculo (right)
-  const lowerY = y + 2.5;
+  const lowerY = y + 2.2;
   if (unifilarSvg) {
     try {
       const uniPng = await rasterizeSvgToPng(unifilarSvg, 1280, 490);
-      doc.addImage(uniPng, 'PNG', 13, lowerY, 156, 56);
+      doc.addImage(uniPng, 'PNG', 13, lowerY, 156, 54);
     } catch {
       // ignore
     }
@@ -269,7 +278,7 @@ export async function exportNeighborhoodPdf(
 
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(148, 163, 184);
-  doc.rect(173, lowerY, pageW - 186, 56, 'FD');
+  doc.rect(173, lowerY, pageW - 186, 54, 'FD');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.2);
   doc.setTextColor(15, 23, 42);

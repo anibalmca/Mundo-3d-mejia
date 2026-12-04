@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calculator,
@@ -20,7 +20,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { BuildingSpec, LUMINAIRES, LuminaireSpec } from './data/lightingData';
+import { BuildingSpec, EV_STATION_SPEC, LUMINAIRES, LuminaireSpec } from './data/lightingData';
 import { calculateLumenMethod, LumenCalcInput } from './utils/lumenCalculator';
 import { exportNeighborhoodPdf } from './utils/pdfExporter';
 import { MainMenu } from './components/MainMenu';
@@ -52,6 +52,9 @@ export default function App() {
     INITIAL_LUMINAIRE_STATES
   );
   const [generatorOn, setGeneratorOn] = useState(true);
+  const [evChargingOn, setEvChargingOn] = useState(true);
+  const [evSoc, setEvSoc] = useState(64.0);
+  const [evSessionKwh, setEvSessionKwh] = useState(0.0);
   const [selectedLuminaire, setSelectedLuminaire] = useState<LuminaireSpec | null>(null);
   const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType | null>(null);
   const [selectedBuilding, setSelectedBuilding] = useState<BuildingSpec | null>(null);
@@ -62,6 +65,15 @@ export default function App() {
     null
   );
   const [resetCameraSeq, setResetCameraSeq] = useState(0);
+
+  useEffect(() => {
+    if (!evChargingOn) return;
+    const timer = window.setInterval(() => {
+      setEvSoc((prev) => (prev >= 100 ? 100 : Math.min(100, prev + 0.08)));
+      setEvSessionKwh((prev) => prev + EV_STATION_SPEC.fastDcKw / 3600);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [evChargingOn]);
 
   const [calcInput, setCalcInput] = useState<LumenCalcInput>({
     width: 4.5,
@@ -96,6 +108,7 @@ export default function App() {
   const toggleAllLights = () => {
     const nextVal = activeCount === 0;
     setLuminaireStates(Object.fromEntries(LUMINAIRES.map((l) => [l.id, nextVal])));
+    setEvChargingOn(nextVal);
   };
 
   const toggleSingleLight = (id: string) => {
@@ -214,6 +227,7 @@ export default function App() {
         timeOfDay={timeOfDay}
         luminaireStates={luminaireStates}
         generatorOn={generatorOn}
+        evChargingOn={evChargingOn}
         showLuxHeatmap={showLuxHeatmap}
         selectedLuminaireId={selectedLuminaire?.id ?? null}
         selectedEquipment={selectedEquipment}
@@ -231,6 +245,9 @@ export default function App() {
         showPowerMeter={showPowerMeter}
         luminaireStates={luminaireStates}
         generatorOn={generatorOn}
+        evChargingOn={evChargingOn}
+        evSoc={evSoc}
+        evSessionKwh={evSessionKwh}
         onCloseHeatmap={() => setShowLuxHeatmap(false)}
         onClosePowerMeter={() => setShowPowerMeter(false)}
       />
@@ -325,6 +342,10 @@ export default function App() {
             equipment={selectedEquipment}
             generatorOn={generatorOn}
             onToggleGenerator={() => setGeneratorOn((v) => !v)}
+            evChargingOn={evChargingOn}
+            evSoc={evSoc}
+            evSessionKwh={evSessionKwh}
+            onToggleEvCharging={() => setEvChargingOn((v) => !v)}
             onClose={() => setSelectedEquipment(null)}
           />
         </div>

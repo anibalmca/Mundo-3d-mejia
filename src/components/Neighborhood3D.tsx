@@ -19,6 +19,7 @@ import {
   updateFootballAnimation,
   updatePhotometricLuxHeatmap,
 } from './pitchAndHeatmap3D';
+import { buildEvChargingStation } from './evStation3D';
 
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 export type WorldCameraMode = 'explore' | 'scan';
@@ -39,13 +40,15 @@ export type EquipmentType =
   | 'hv-tower'
   | 'wind-turbine-1'
   | 'wind-turbine-2'
-  | 'substation';
+  | 'substation'
+  | 'ev-charger';
 
 interface Neighborhood3DProps {
   cameraMode: WorldCameraMode;
   timeOfDay: TimeOfDay;
   luminaireStates: Record<string, boolean>;
   generatorOn: boolean;
+  evChargingOn?: boolean;
   showLuxHeatmap?: boolean;
   selectedLuminaireId: string | null;
   selectedEquipment: EquipmentType | null;
@@ -3169,6 +3172,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   timeOfDay,
   luminaireStates,
   generatorOn,
+  evChargingOn = true,
   showLuxHeatmap = false,
   selectedLuminaireId,
   selectedEquipment,
@@ -3187,6 +3191,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   const timeOfDayRef = useRef<TimeOfDay>(timeOfDay);
   const luminaireStatesRef = useRef<Record<string, boolean>>(luminaireStates);
   const generatorOnRef = useRef<boolean>(generatorOn);
+  const evChargingOnRef = useRef<boolean>(evChargingOn);
   const showLuxHeatmapRef = useRef<boolean>(showLuxHeatmap);
   const selectedIdRef = useRef<string | null>(selectedLuminaireId);
   const selectedEquipmentRef = useRef<EquipmentType | null>(selectedEquipment);
@@ -3199,6 +3204,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   timeOfDayRef.current = timeOfDay;
   luminaireStatesRef.current = luminaireStates;
   generatorOnRef.current = generatorOn;
+  evChargingOnRef.current = evChargingOn;
   showLuxHeatmapRef.current = showLuxHeatmap;
   selectedIdRef.current = selectedLuminaireId;
   selectedEquipmentRef.current = selectedEquipment;
@@ -3909,9 +3915,19 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     scene.add(substationObj.group);
     scene.add(buildWindToSubstationLines());
 
-    // Synthetic Football Pitch + 2 Animated Passing Players + Real-Time Photometric Lux Heatmap
+    // Synthetic Football Pitch + 2 Animated Passing Players + EV Supercharger Station + Real-Time Photometric Lux Heatmap
     const pitchObj = buildSyntheticFootballPitch(turfTex, wireMeshTex, clickableHitMeshes);
     scene.add(pitchObj.group);
+
+    const evStation = buildEvChargingStation({
+      asphaltMat,
+      sidewalkMat,
+      curbMat,
+      yellowLineMat,
+      maxAniso,
+      clickableHitMeshes,
+    });
+    scene.add(evStation.group);
 
     const luxHeatmap = createPhotometricLuxHeatmap();
     scene.add(luxHeatmap.mesh);
@@ -4118,6 +4134,23 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           haloMaterial: haloMat,
           hitMesh,
           baseIntensity: 74,
+        });
+      } else if (spec.houseId === 'ev') {
+        const evIdx = spec.id === 'ev-led1' ? 0 : 1;
+        const canopyLight = evStation.canopyLights[evIdx];
+        const canopyBulbMat = evStation.canopyBulbMats[evIdx];
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), haloMat);
+        halo.position.set(lx, ly - 0.14, lz);
+        scene.add(halo);
+
+        luminaireRigs.push({
+          spec,
+          light: canopyLight,
+          bulbMaterial: canopyBulbMat,
+          haloMesh: halo,
+          haloMaterial: haloMat,
+          hitMesh: halo,
+          baseIntensity: 3.4,
         });
       } else {
         const fixGroup = new THREE.Group();
@@ -4579,6 +4612,31 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         fr.haloMesh.visible = fr.haloMat.opacity > 0.01;
       }
 
+      // EV Charging Station & Tesla Sedan telemetry LEDs + Canopy Accent Strip
+      const evActive = evChargingOnRef.current;
+      const evPulse = 0.8 + 0.65 * (0.5 + 0.5 * Math.sin(now * 0.005));
+      evStation.pilotLedMat.color.setHex(evActive ? 0x22c55e : 0xf59e0b);
+      evStation.pilotLedMat.emissive.setHex(evActive ? 0x22c55e : 0xb45309);
+      evStation.pilotLedMat.emissiveIntensity = evActive ? 1.5 * evPulse : 0.45;
+
+      evStation.chargerRingMat.color.setHex(evActive ? 0x10b981 : 0xf59e0b);
+      evStation.chargerRingMat.emissive.setHex(evActive ? 0x10b981 : 0xd97706);
+      evStation.chargerRingMat.emissiveIntensity = evActive ? 1.45 * evPulse : 0.35;
+
+      const evCanopyAnyOn = (states['ev-led1'] ?? true) || (states['ev-led2'] ?? true);
+      evStation.canopyStripMat.emissiveIntensity = THREE.MathUtils.damp(
+        evStation.canopyStripMat.emissiveIntensity,
+        evCanopyAnyOn ? (isNight ? 2.1 : isSunset ? 1.5 : 0.7) : 0.05,
+        8,
+        dt
+      );
+      evStation.headlightMat.emissiveIntensity = THREE.MathUtils.damp(
+        evStation.headlightMat.emissiveIntensity,
+        evActive || isNight || isSunset ? (isNight ? 2.4 : 1.3) : 0.25,
+        8,
+        dt
+      );
+
       const selBId = selectedBuildingIdRef.current;
       if (selRig) {
         selectionRing.visible = true;
@@ -4593,7 +4651,13 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
             : selRig.spec.position[2]
         );
         selectionRing.scale.setScalar(
-          selRig.spec.category === 'reflector' ? 1.7 : selRig.spec.category === 'vial' ? 1.45 : 1.0
+          selRig.spec.category === 'reflector'
+            ? 1.7
+            : selRig.spec.category === 'vial'
+            ? 1.45
+            : selRig.spec.houseId === 'ev'
+            ? 1.35
+            : 1.0
         );
       } else if (selEq === 'generator') {
         selectionRing.visible = true;
@@ -4615,6 +4679,10 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         selectionRing.visible = true;
         selectionRing.position.set(42.0, 0.16, 31.0);
         selectionRing.scale.setScalar(9.5);
+      } else if (selEq === 'ev-charger') {
+        selectionRing.visible = true;
+        selectionRing.position.set(25.95, 0.14, -15.9);
+        selectionRing.scale.setScalar(2.6);
       } else {
         selectionRing.visible = false;
       }
@@ -4636,6 +4704,12 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         buildingHighlightMesh.visible = true;
         buildingHighlightMesh.position.set(42.0, 0.08, 31.0);
         buildingHighlightMesh.scale.set(28.4, 29.4, 1);
+      } else if (selEq === 'ev-charger') {
+        buildingHighlightMat.color.setHex(0x10b981);
+        buildingHighlightMat.opacity = 0.18;
+        buildingHighlightMesh.visible = true;
+        buildingHighlightMesh.position.set(23.4, 0.075, -15.1);
+        buildingHighlightMesh.scale.set(6.8, 9.6, 1);
       } else {
         buildingHighlightMesh.visible = false;
       }
@@ -4689,7 +4763,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
 
         exploreState.pos.y = THREE.MathUtils.clamp(exploreState.pos.y, 0.75, 28);
         exploreState.pos.x = THREE.MathUtils.clamp(exploreState.pos.x, -36, 74);
-        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -24, 86);
+        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -28, 86);
 
         camera.position.copy(exploreState.pos);
         _vecB.set(
@@ -4799,6 +4873,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         gravelTex.bump,
         turfTex.turfMap,
         turfTex.ballMap,
+        ...evStation.texturesToDispose,
       ].forEach((t) => t.dispose());
 
       scene.traverse((obj) => {

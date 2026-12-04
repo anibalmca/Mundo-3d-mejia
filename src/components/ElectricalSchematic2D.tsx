@@ -1,6 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { Download, Printer, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
-import { CANCHA_SPEC, HOUSES, LUMINAIRES, SUBSTATION_SPEC, WIND_TURBINES } from '../data/lightingData';
+import {
+  CANCHA_SPEC,
+  EV_STATION_SPEC,
+  HOUSES,
+  LUMINAIRES,
+  SUBSTATION_SPEC,
+  WIND_TURBINES,
+} from '../data/lightingData';
 import { LumenCalcResult } from '../utils/lumenCalculator';
 import { exportNeighborhoodPdf } from '../utils/pdfExporter';
 
@@ -9,15 +16,15 @@ interface ElectricalSchematic2DProps {
   luminaireStates: Record<string, boolean>;
 }
 
-const SCALE = 8.0;
-const WORLD_Z_MIN = -6.2;
+const SCALE = 6.7;
+const WORLD_Z_MIN = -20.5;
 
 function toSvgX(wx: number): number {
   return 420 + wx * SCALE;
 }
 
 function toSvgY(wz: number): number {
-  return 38 + (wz - WORLD_Z_MIN) * SCALE;
+  return 36 + (wz - WORLD_Z_MIN) * SCALE;
 }
 
 export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
@@ -63,6 +70,10 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
   const apWatts = apLums.reduce((s, l) => s + l.watts, 0);
   const canchaLums = LUMINAIRES.filter((l) => l.houseId === 'cancha');
   const canchaWatts = canchaLums.reduce((s, l) => s + l.watts, 0);
+  const evLums = LUMINAIRES.filter((l) => l.houseId === 'ev');
+  const evLightWatts = evLums.reduce((s, l) => s + l.watts, 0);
+  const evChargerWatts = EV_STATION_SPEC.fastDcKw * 1000;
+  const evTotalWatts = evChargerWatts + evLightWatts;
 
   const circuitSummary = [
     {
@@ -142,11 +153,26 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
       itm: '2×20 A + ID 2×25A 30mA',
       cable: '2×4.0 mm² NYY + T (CNE)',
     },
+    {
+      circuit: 'C-EV (T-EV)',
+      desc: `Estación Carga Rápida Tesla (${EV_STATION_SPEC.fastDcKw} kW DC + ${evLums.length} LED Marquesina)`,
+      count: evLums.length,
+      watts: evTotalWatts,
+      demandFactor: 1.0,
+      maxDemandW: evTotalWatts,
+      amps: (evTotalWatts / (Math.sqrt(3) * 380 * 0.96)).toFixed(2),
+      itm: '3×100 A + Dif. Tipo B 30mA',
+      cable: '3×16 mm² N2XOH + T (CNE Sec. 080)',
+    },
   ];
 
   const totalInstalledW = circuitSummary.reduce((acc, c) => acc + c.watts, 0);
+  const totalLightingW = totalInstalledW - evChargerWatts;
   const totalPoints = LUMINAIRES.length;
-  const totalAmps = (totalInstalledW / (220 * 0.96)).toFixed(2);
+  const totalAmps = (
+    totalLightingW / (220 * 0.96) +
+    evTotalWatts / (Math.sqrt(3) * 380 * 0.96)
+  ).toFixed(2);
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 py-5 space-y-5">
@@ -250,10 +276,10 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   1. MEMORIA DESCRIPTIVA DEL PROYECTO
                 </h4>
                 <p>
-                  El proyecto <strong>Presentación de planos eléctricos (Colaboraciones Mejía / Leyder)</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de tres viviendas norte (5.20 m × 5.20 m), vivienda sur con techo a dos aguas (4.80 m × 4.80 m) respaldada por grupo electrógeno GE-01, galpón avícola (20.00 m × 20.00 m), cancha deportiva sintética ({CANCHA_SPEC.dimensionsM} = {CANCHA_SPEC.areaSqm} m², 4 reflectores LED 200 W) y alumbrado público vial LED.
+                  El proyecto <strong>Presentación de planos eléctricos (Colaboraciones Mejía / Leyder)</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V 1Φ / 380V 3Φ, 60Hz) de tres viviendas norte (5.20 m × 5.20 m), vivienda sur con techo a dos aguas (4.80 m × 4.80 m) respaldada por GE-01, galpón avícola (20.00 m × 20.00 m), cancha deportiva sintética ({CANCHA_SPEC.dimensionsM} = {CANCHA_SPEC.areaSqm} m², 4×200 W LED), alumbrado vial y <strong>Mini Estación de Carga Rápida Tesla EV-01 ({EV_STATION_SPEC.bayDimensionsM} = {EV_STATION_SPEC.bayAreaSqm} m², 50.0 kW DC)</strong>.
                 </p>
                 <p>
-                  En generación y transformación, incorpora el <strong>Parque Eólico (AE-01 y AE-02, 2 × 2.0 MW · 690 V AC)</strong> conectado mediante líneas aéreas hacia la <strong>Subestación Eléctrica SE-01 (28.00 m × 29.00 m = 812.00 m², 60 / 22.9 / 10 kV · 10/12.5 MVA)</strong>, desde donde se interconecta al corredor de Alta Tensión del barrio y tableros <strong>TG, TD-1..3, T-AV y T-CD</strong>.
+                  En generación y transformación, incorpora el <strong>Parque Eólico (AE-01 y AE-02, 2 × 2.0 MW · 690 V AC)</strong> conectado mediante líneas aéreas hacia la <strong>Subestación Eléctrica SE-01 (28.00 m × 29.00 m = 812.00 m², 60 / 22.9 / 10 kV · 10/12.5 MVA)</strong>, desde donde se interconecta al corredor de Alta Tensión del barrio y tableros <strong>TG, TD-1..3, T-AV, T-CD y T-EV</strong>.
                 </p>
               </div>
 
@@ -385,25 +411,36 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 <text x="36" y="285" fontSize="7.2">· Postes 8.2m · 200-300 lx (EM.010)</text>
                 <text x="36" y="299" fontSize="7.2">· Prolongación vial hasta portón CD-01</text>
 
-                <rect x="884" y="42" width="266" height="142" fill="#f0f9ff" stroke="#0284c7" strokeWidth="1" />
-                <text x="894" y="59" fontSize="8.5" fontWeight="700" fill="#0369a1">
+                <rect x="826" y="42" width="324" height="142" fill="#f0f9ff" stroke="#0284c7" strokeWidth="1" />
+                <text x="836" y="59" fontSize="8.5" fontWeight="700" fill="#0369a1">
                   GENERACIÓN EÓLICA Y SE-01
                 </text>
-                <text x="894" y="75" fontSize="7.2">· AE-01 / AE-02: 2.0 MW c/u · 690V AC</text>
-                <text x="894" y="89" fontSize="7.2">· Trafo Elevador en base → Línea MT</text>
-                <text x="894" y="103" fontSize="7.2">· Tramo 1: Postes Eólicos → Pórtico Sur</text>
-                <text x="894" y="117" fontSize="7.2">· SE-01: Trafo 10/12.5 MVA (60/22.9kV)</text>
-                <text x="894" y="131" fontSize="7.2">· Patio: Interruptores SF6 + Secc. 89</text>
-                <text x="894" y="145" fontSize="7.2">· Sala SCADA + 4 Reflectores LED int.</text>
-                <text x="894" y="159" fontSize="7.2">· Tramo 2: Pórtico N → Red AT Barrio</text>
-                <text x="894" y="173" fontSize="7.2">· Prolongación Vial: Acceso SE-01 y CD-01</text>
+                <text x="836" y="75" fontSize="7.2">· AE-01 / AE-02: 2.0 MW c/u · 690V AC</text>
+                <text x="836" y="89" fontSize="7.2">· Trafo Elevador en base → Línea MT</text>
+                <text x="836" y="103" fontSize="7.2">· Tramo 1: Postes Eólicos → Pórtico Sur</text>
+                <text x="836" y="117" fontSize="7.2">· SE-01: Trafo 10/12.5 MVA (60/22.9kV)</text>
+                <text x="836" y="131" fontSize="7.2">· Patio: Interruptores SF6 + Secc. 89</text>
+                <text x="836" y="145" fontSize="7.2">· Sala SCADA + 4 Reflectores LED int.</text>
+                <text x="836" y="159" fontSize="7.2">· Tramo 2: Pórtico N → Red AT Barrio</text>
+                <text x="836" y="173" fontSize="7.2">· Prolongación Vial: Acceso SE-01 y CD-01</text>
+
+                <rect x="826" y="196" width="324" height="110" fill="#ecfdf5" stroke="#059669" strokeWidth="1" />
+                <text x="836" y="213" fontSize="8.5" fontWeight="700" fill="#047857">
+                  ESTACIÓN DE CARGA EV (TESLA EV-01)
+                </text>
+                <text x="836" y="229" fontSize="7.2">· Bahía: {EV_STATION_SPEC.bayDimensionsM} ({EV_STATION_SPEC.bayAreaSqm} m²)</text>
+                <text x="836" y="243" fontSize="7.2">· Potencia DC: 50.0 kW (400V DC · 125 A)</text>
+                <text x="836" y="257" fontSize="7.2">· Tablero T-EV: 380V 3Φ ~ 60Hz (N2XOH)</text>
+                <text x="836" y="271" fontSize="7.2">· Protección: ITM 3×100A + Dif. Tipo B</text>
+                <text x="836" y="285" fontSize="7.2">· Marquesina 2 apoyos + 2×40W LED (EV-L1/2)</text>
+                <text x="836" y="299" fontSize="7.2">· Normativa CNE-Utilización Sec. 080</text>
               </g>
 
-              {/* Outer Overall Dimension Line (Top) */}
-              <line x1={toSvgX(-10.8)} y1="32" x2={toSvgX(10.8)} y2="32" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(-10.8)} y1="27" x2={toSvgX(-10.8)} y2="37" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(10.8)} y1="27" x2={toSvgX(10.8)} y2="37" stroke="#0369a1" strokeWidth="1.2" />
-              <text x={toSvgX(0)} y="28" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="700" fill="#0369a1">
+              {/* Outer Overall Dimension Line (Above North Houses) */}
+              <line x1={toSvgX(-10.8)} y1={toSvgY(-6.8)} x2={toSvgX(10.8)} y2={toSvgY(-6.8)} stroke="#0369a1" strokeWidth="1.1" />
+              <line x1={toSvgX(-10.8)} y1={toSvgY(-7.4)} x2={toSvgX(-10.8)} y2={toSvgY(-6.2)} stroke="#0369a1" strokeWidth="1.1" />
+              <line x1={toSvgX(10.8)} y1={toSvgY(-7.4)} x2={toSvgX(10.8)} y2={toSvgY(-6.2)} stroke="#0369a1" strokeWidth="1.1" />
+              <text x={toSvgX(0)} y={toSvgY(-7.6)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.8" fontWeight="700" fill="#0369a1">
                 FRENTE CONJUNTO NORTE: 21.60 m (3 LOTES 5.20 m × 5.20 m)
               </text>
 
@@ -454,6 +491,118 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               >
                 ACCESO CANCHA CD-01
               </text>
+
+              {/* Prolongación Vial Norte (Curva 90°) + Bahía EV 6.40×9.20m + Marquesina + Tesla + Cargador */}
+              <g>
+                {/* Northbound asphalt spur + 90° curve connecting main road (z=3..8.6) -> x:20.6..26.2, z:-10.5..2.2 */}
+                <path
+                  d={`M ${toSvgX(19.8)} ${toSvgY(8.6)} A ${6.4 * SCALE} ${6.4 * SCALE} 0 0 0 ${toSvgX(26.2)} ${toSvgY(2.2)} L ${toSvgX(26.2)} ${toSvgY(-10.5)} L ${toSvgX(20.6)} ${toSvgY(-10.5)} L ${toSvgX(20.6)} ${toSvgY(2.2)} A ${0.8 * SCALE} ${0.8 * SCALE} 0 0 1 ${toSvgX(19.8)} ${toSvgY(3.0)} Z`}
+                  fill="#f1f5f9"
+                  stroke="#111827"
+                  strokeWidth="1.2"
+                />
+                {/* EV Bay Rectangle 6.40m x 9.20m (x:20.2..26.6, z:-19.7..-10.5) */}
+                <rect
+                  x={toSvgX(20.2)}
+                  y={toSvgY(-19.7)}
+                  width={6.4 * SCALE}
+                  height={9.2 * SCALE}
+                  fill="#ecfdf5"
+                  stroke="#059669"
+                  strokeWidth="1.8"
+                />
+                {/* Centerline curve to EV bay */}
+                <path
+                  d={`M ${toSvgX(19.8)} ${toSvgY(5.8)} A ${3.6 * SCALE} ${3.6 * SCALE} 0 0 0 ${toSvgX(23.4)} ${toSvgY(2.2)} L ${toSvgX(23.4)} ${toSvgY(-10.5)}`}
+                  fill="none"
+                  stroke="#64748b"
+                  strokeWidth="1.1"
+                  strokeDasharray="6 4"
+                />
+                <text
+                  x={toSvgX(23.4)}
+                  y={toSvgY(-4.5)}
+                  textAnchor="middle"
+                  transform={`rotate(-90 ${toSvgX(23.4)} ${toSvgY(-4.5)})`}
+                  fontFamily="IBM Plex Mono, monospace"
+                  fontSize="5.2"
+                  fontWeight="700"
+                  fill="#047857"
+                >
+                  PROLONGACIÓN EV
+                </text>
+
+                {/* Two-legged metallic canopy dashed outline + H-beam columns at (20.0,-15.1) and (26.8,-15.1) */}
+                <rect
+                  x={toSvgX(19.6)}
+                  y={toSvgY(-18.2)}
+                  width={7.6 * SCALE}
+                  height={6.2 * SCALE}
+                  fill="none"
+                  stroke="#334155"
+                  strokeWidth="1.0"
+                  strokeDasharray="4 3"
+                />
+                <rect x={toSvgX(20.0) - 2.5} y={toSvgY(-15.1) - 2.5} width="5" height="5" fill="#0f172a" />
+                <rect x={toSvgX(26.8) - 2.5} y={toSvgY(-15.1) - 2.5} width="5" height="5" fill="#0f172a" />
+
+                {/* Parked Tesla Sedan schematic centered at (23.25, -15.05) */}
+                <rect
+                  x={toSvgX(22.3)}
+                  y={toSvgY(-17.25)}
+                  width={1.9 * SCALE}
+                  height={4.4 * SCALE}
+                  rx="3"
+                  fill="#ffffff"
+                  stroke="#0f172a"
+                  strokeWidth="1.2"
+                />
+                <rect
+                  x={toSvgX(22.55)}
+                  y={toSvgY(-16.1)}
+                  width={1.4 * SCALE}
+                  height={2.1 * SCALE}
+                  rx="1.5"
+                  fill="#cbd5e1"
+                  stroke="#475569"
+                  strokeWidth="0.7"
+                />
+
+                {/* Tesla Supercharger + NEMA 3R T-EV Cabinet + Charging Cable */}
+                <rect x={toSvgX(25.65)} y={toSvgY(-16.7)} width={0.6 * SCALE} height={0.5 * SCALE} fill="#10b981" stroke="#0f172a" strokeWidth="1.0" />
+                <rect x={toSvgX(25.65)} y={toSvgY(-15.6)} width={0.6 * SCALE} height={0.55 * SCALE} fill="#111827" />
+                <path
+                  d={`M ${toSvgX(25.65)} ${toSvgY(-16.45)} Q ${toSvgX(24.9)} ${toSvgY(-16.65)} ${toSvgX(24.2)} ${toSvgY(-16.83)}`}
+                  fill="none"
+                  stroke="#0f172a"
+                  strokeWidth="1.4"
+                />
+                <text x={toSvgX(27.2)} y={toSvgY(-16.4)} fontFamily="IBM Plex Mono, monospace" fontSize="5.4" fontWeight="700" fill="#047857">
+                  EV-01 (50kW)
+                </text>
+                <text x={toSvgX(27.2)} y={toSvgY(-15.1)} fontFamily="IBM Plex Mono, monospace" fontSize="5.2" fontWeight="700" fill="#dc2626">
+                  T-EV
+                </text>
+
+                {/* EV Pavement Icon Badge */}
+                <rect x={toSvgX(22.6)} y={toSvgY(-11.8)} width={1.6 * SCALE} height={0.9 * SCALE} rx="2" fill="#10b981" />
+                <text x={toSvgX(23.4)} y={toSvgY(-11.15)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.0" fontWeight="700" fill="#ffffff">
+                  ⚡ EV
+                </text>
+
+                <text x={toSvgX(23.4)} y={toSvgY(-20.1)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fontWeight="700" fill="#047857">
+                  BAHÍA EV 6.40×9.20m (TESLA)
+                </text>
+
+                {/* Sub-feeder C-EV from TG (-12.5, 1.75) -> T-EV (25.95, -15.35) */}
+                <path
+                  d={`M ${toSvgX(-12.5)} ${toSvgY(1.75)} L ${toSvgX(19.6)} ${toSvgY(1.75)} L ${toSvgX(25.95)} ${toSvgY(-15.35)}`}
+                  fill="none"
+                  stroke="#059669"
+                  strokeWidth="1.2"
+                  strokeDasharray="5 3"
+                />
+              </g>
 
               {/* Crosswalk */}
               {Array.from({ length: 6 }).map((_, i) => (
@@ -1013,12 +1162,12 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
 
               <g fontFamily="IBM Plex Mono, monospace" fontSize="8.3" fill="#111827">
                 <rect x="34" y="707" width="14" height="8" fill="#111827" />
-                <text x="56" y="714">TG / TD / T-AV / T-CD: Tableros de Distribución</text>
+                <text x="56" y="714">TG / TD / T-AV / T-CD / T-EV: Tableros CNE</text>
 
                 <rect x="34" y="730" width="12" height="12" fill="#fef9c3" stroke="#dc2626" strokeWidth="1.2" />
                 <line x1="34" y1="730" x2="46" y2="742" stroke="#dc2626" strokeWidth="1" />
                 <line x1="46" y1="730" x2="34" y2="742" stroke="#dc2626" strokeWidth="1" />
-                <text x="56" y="740">Panel LED / Downlight / Incandescente</text>
+                <text x="56" y="740">Panel LED / Marquesina EV / Downlight</text>
 
                 <circle cx="40" cy="762" r="4.5" fill="#ffffff" stroke="#dc2626" strokeWidth="1.2" />
                 <line x1="43" y1="759" x2="48" y2="754" stroke="#dc2626" strokeWidth="1.2" />
@@ -1027,8 +1176,8 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 <circle cx="40" cy="788" r="5.5" fill="#fef3c7" stroke="#0369a1" strokeWidth="1.4" />
                 <text x="56" y="791">AP / REF-C1..4: Poste Vial / Reflector 200W</text>
 
-                <line x1="30" y1="814" x2="50" y2="814" stroke="#dc2626" strokeWidth="1.5" />
-                <text x="56" y="817">Tubería empotrada PVC-P (TW-80) / NYY</text>
+                <rect x="34" y="809" width="14" height="9" rx="1.5" fill="#10b981" stroke="#0f172a" strokeWidth="1.1" />
+                <text x="56" y="817">EV-01: Supercharger 50 kW DC + Cableado 3×16mm²</text>
 
                 {/* Right sub-column of legend: Wind & Substation CNE symbols */}
                 <circle cx="410" cy="712" r="7" fill="#e0f2fe" stroke="#0369a1" strokeWidth="1.4" />
@@ -1048,7 +1197,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 <text x="426" y="791">Línea Aérea AT/MT (Tramo 1 Eólico / Tramo 2)</text>
 
                 <text x="400" y="817" fill="#15803d" fontWeight="700">
-                  PAT: Pozo y Malla a Tierra R &lt; 25 Ω / &lt; 5 Ω SE-01
+                  PAT: Malla a Tierra R &lt; 25 Ω / &lt; 5 Ω SE-01 y T-EV
                 </text>
               </g>
 
@@ -1059,19 +1208,19 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 PRESENTACIÓN DE PLANOS ELÉCTRICOS
               </text>
               <text x="795" y="732" fontFamily="IBM Plex Mono, monospace" fontSize="8.3" fontWeight="700" fill="#111827">
-                PROYECTO: EÓLICO, SE-01, CANCHA, AVÍCOLA Y RESIDENCIAL
+                PROYECTO: EÓLICO, SE-01, CANCHA, EV Y RESIDENCIAL
               </text>
               <text x="795" y="750" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#334155">
                 NORMATIVA: CNE-UTILIZACIÓN &amp; SUMINISTRO / EM.010 / DGE
               </text>
               <text x="795" y="768" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#334155">
-                SISTEMA: 60/22.9/10 kV · BT 220V ~ 60Hz
+                SISTEMA: 60/22.9/10 kV · 380V EV · 220V BT ~ 60Hz
               </text>
               <text x="795" y="806" fontFamily="IBM Plex Mono, monospace" fontSize="9.2" fontWeight="700" fill="#dc2626">
-                LÁMINA: IE-02 · PLANTA INTEGRAL EÓLICA, SE-01, CD-01 Y BT
+                LÁMINA: IE-02 · PLANTA INTEGRAL EÓLICA, SE-01, EV Y BT
               </text>
-              <text x="795" y="826" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#475569">
-                GEN. EÓLICA: 4.0 MW · CARGA BT: {totalInstalledW} W ({totalPoints} PTS) · PÁG. 2/3
+              <text x="795" y="826" fontFamily="IBM Plex Mono, monospace" fontSize="8.2" fill="#475569">
+                GEN. EÓLICA: 4.0 MW · EV+BT: {(totalInstalledW / 1000).toFixed(2)} kW ({totalPoints} PTS) · PÁG. 2/3
               </text>
             </svg>
           </article>
@@ -1177,31 +1326,32 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   </text>
 
                   {/* Busbar */}
-                  <line x1="48" y1="112" x2="608" y2="112" stroke="#111827" strokeWidth="2.8" />
+                  <line x1="44" y1="112" x2="608" y2="112" stroke="#111827" strokeWidth="2.8" />
 
                   {[
-                    { x: 64, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c1Watts} W Casa 1`, color: '#dc2626' },
-                    { x: 152, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c2Watts} W Casa 2`, color: '#dc2626' },
-                    { x: 240, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c3Watts} W Casa 3`, color: '#dc2626' },
-                    { x: 328, label: 'C-GEN (GE-01)', desc: '220V · 1800RPM', wire: '2×4mm² NYY', load: `${leyWatts} W Calamina`, color: '#d97706' },
-                    { x: 418, label: 'C-AV (T-AV)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${avWatts} W Galpón`, color: '#b45309' },
-                    { x: 506, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: `${apWatts} W ${apLums.length} Postes`, color: '#0369a1' },
-                    { x: 592, label: 'C-DEP (T-CD)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${canchaWatts} W Cancha`, color: '#15803d' },
+                    { x: 44, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c1Watts} W Casa 1`, color: '#dc2626' },
+                    { x: 123, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c2Watts} W Casa 2`, color: '#dc2626' },
+                    { x: 202, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c3Watts} W Casa 3`, color: '#dc2626' },
+                    { x: 281, label: 'C-GEN (GE-01)', desc: '220V · 1800RPM', wire: '2×4mm² NYY', load: `${leyWatts} W Calamina`, color: '#d97706' },
+                    { x: 360, label: 'C-AV (T-AV)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${avWatts} W Galpón`, color: '#b45309' },
+                    { x: 439, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: `${apWatts} W ${apLums.length} Postes`, color: '#0369a1' },
+                    { x: 518, label: 'C-DEP (T-CD)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${canchaWatts} W Cancha`, color: '#15803d' },
+                    { x: 597, label: 'C-EV (T-EV)', desc: '3×100A · Tipo B', wire: '3×16mm² N2XOH', load: `${(evTotalWatts / 1000).toFixed(2)}kW EV`, color: '#059669' },
                   ].map((br) => (
                     <g key={br.label}>
                       <line x1={br.x} y1="112" x2={br.x} y2="178" stroke={br.color} strokeWidth="1.8" />
-                      <path d={`M ${br.x} 130 Q ${br.x + 10} 138 ${br.x} 146`} fill="none" stroke={br.color} strokeWidth="1.8" />
+                      <path d={`M ${br.x} 130 Q ${br.x + 9} 138 ${br.x} 146`} fill="none" stroke={br.color} strokeWidth="1.8" />
                       <polygon points={`${br.x - 4},176 ${br.x + 4},176 ${br.x},184`} fill={br.color} />
-                      <text x={br.x} y="198" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.4" fontWeight="700" fill={br.color}>
+                      <text x={br.x} y="198" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fontWeight="700" fill={br.color}>
                         {br.label}
                       </text>
-                      <text x={br.x} y="211" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.6" fill="#334155">
+                      <text x={br.x} y="211" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fill="#334155">
                         {br.desc}
                       </text>
-                      <text x={br.x} y="223" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.6" fill="#334155">
+                      <text x={br.x} y="223" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fill="#334155">
                         {br.wire}
                       </text>
-                      <text x={br.x} y="235" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.1" fontWeight="700" fill="#111827">
+                      <text x={br.x} y="235" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.4" fontWeight="700" fill="#111827">
                         {br.load}
                       </text>
                     </g>
