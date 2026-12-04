@@ -2,7 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { BUILDINGS, BuildingSpec, HOUSES, LUMINAIRES, LuminaireSpec } from '../data/lightingData';
+import {
+  BUILDINGS,
+  BuildingSpec,
+  HOUSES,
+  LUMINAIRES,
+  LuminaireSpec,
+  SUBSTATION_SPEC,
+  WIND_TURBINES,
+  WindTurbineSpec,
+} from '../data/lightingData';
 
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 export type WorldCameraMode = 'explore' | 'scan';
@@ -18,7 +27,12 @@ export interface NavInputState {
   zoomOut: boolean;
 }
 
-export type EquipmentType = 'generator' | 'hv-tower';
+export type EquipmentType =
+  | 'generator'
+  | 'hv-tower'
+  | 'wind-turbine-1'
+  | 'wind-turbine-2'
+  | 'substation';
 
 interface Neighborhood3DProps {
   cameraMode: WorldCameraMode;
@@ -604,6 +618,54 @@ function createWireMeshTexture(maxAniso: number): THREE.CanvasTexture {
   tex.repeat.set(6, 2);
   tex.anisotropy = maxAniso;
   return tex;
+}
+
+function createGravelTextures(maxAniso: number): {
+  map: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+} {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = 512;
+  bCanvas.height = 512;
+  const bCtx = bCanvas.getContext('2d')!;
+
+  ctx.fillStyle = '#646b73';
+  ctx.fillRect(0, 0, 512, 512);
+  bCtx.fillStyle = '#787878';
+  bCtx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 9000; i++) {
+    const x = (i * 79) % 512;
+    const y = (i * 143 + Math.floor(i / 8) * 17) % 512;
+    const v = 78 + ((i * 31) % 62);
+    const sz = 2 + (i % 3);
+    ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+    ctx.fillRect(x, y, sz, sz);
+
+    const bv = 80 + ((i * 43) % 140);
+    bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bCtx.fillRect(x, y, sz, sz);
+  }
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(10, 10);
+  map.anisotropy = maxAniso;
+
+  const bump = new THREE.CanvasTexture(bCanvas);
+  bump.wrapS = THREE.RepeatWrapping;
+  bump.wrapT = THREE.RepeatWrapping;
+  bump.repeat.set(10, 10);
+  bump.anisotropy = maxAniso;
+
+  return { map, bump };
 }
 
 // Monumental 2-line 3D Extruded Sign: "Colaboraciones Mejía" / "Leyder"
@@ -1765,7 +1827,7 @@ function buildHighVoltageCorridor(clickableHitMeshes: THREE.Mesh[]): THREE.Group
   const insulatorMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.22, metalness: 0.25 });
   const wireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.7 });
 
-  const towerXs = [-15.5, -5.2, 5.2, 15.5];
+  const towerXs = [-15.5, -5.2, 5.2, 15.5, 27.6];
   const towerZ = 9.65;
 
   const addStrut = (parent: THREE.Group, p1: THREE.Vector3, p2: THREE.Vector3, radius: number, mat: THREE.Material) => {
@@ -1779,11 +1841,10 @@ function buildHighVoltageCorridor(clickableHitMeshes: THREE.Mesh[]): THREE.Group
     parent.add(mesh);
   };
 
-  const wireAnchorPoints: THREE.Vector3[][] = [[], [], [], []];
-
-  towerXs.forEach((tx) => {
+  const buildLatticeTowerAt = (tx: number, tz: number, yaw = 0) => {
     const tGroup = new THREE.Group();
-    tGroup.position.set(tx, 0, towerZ);
+    tGroup.position.set(tx, 0, tz);
+    tGroup.rotation.y = yaw;
 
     const levels = [
       { y: 0.05, halfW: 0.65 },
@@ -1800,14 +1861,12 @@ function buildHighVoltageCorridor(clickableHitMeshes: THREE.Mesh[]): THREE.Group
       [-1, 1],
     ];
 
-    // Concrete footings
     corners.forEach(([cx, cz]) => {
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.28), padMat);
       foot.position.set(cx * 0.65, 0.11, cz * 0.65);
       tGroup.add(foot);
     });
 
-    // Lattice bays
     for (let li = 0; li < levels.length - 1; li++) {
       const a = levels[li];
       const b = levels[li + 1];
@@ -1825,38 +1884,27 @@ function buildHighVoltageCorridor(clickableHitMeshes: THREE.Mesh[]): THREE.Group
       }
     }
 
-    // Peak spire for shield wire
     const peak = new THREE.Vector3(0, 11.15, 0);
     corners.forEach(([cx, cz]) => {
       addStrut(tGroup, new THREE.Vector3(cx * 0.16, 9.8, cz * 0.16), peak, 0.032, steelMat);
     });
 
-    // Crossarms extending in Z (perpendicular to the X-running line)
     const armHeights = [7.6, 9.3];
     const armZSpan = 1.65;
-    armHeights.forEach((ay, armIdx) => {
+    armHeights.forEach((ay) => {
       const armBeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, armZSpan * 2), steelMat);
       armBeam.position.set(0, ay, 0);
       armBeam.castShadow = true;
       tGroup.add(armBeam);
 
-      // Diagonal tie supports from mast up to arm tips
       [-armZSpan * 0.85, armZSpan * 0.85].forEach((az) => {
         addStrut(tGroup, new THREE.Vector3(0, ay + 0.58, 0), new THREE.Vector3(0, ay, az), 0.022, steelMat);
 
-        // Suspension insulator chain
         const insChain = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.55, 8), insulatorMat);
         insChain.position.set(0, ay - 0.3, az);
         tGroup.add(insChain);
-
-        if (armIdx === 0) {
-          wireAnchorPoints[az < 0 ? 0 : 1].push(new THREE.Vector3(tx, ay - 0.58, towerZ + az));
-        } else {
-          wireAnchorPoints[2].push(new THREE.Vector3(tx, ay - 0.58, towerZ + (az < 0 ? -armZSpan * 0.85 : armZSpan * 0.85)));
-        }
       });
     });
-    wireAnchorPoints[3].push(new THREE.Vector3(tx, 11.15, towerZ));
 
     const hitMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.85, 1.0, 11.2, 8),
@@ -1868,9 +1916,22 @@ function buildHighVoltageCorridor(clickableHitMeshes: THREE.Mesh[]): THREE.Group
     clickableHitMeshes.push(hitMesh);
 
     hvGroup.add(tGroup);
-  });
+  };
 
-  // Overhead catenary conductors spanning across towers + outer extensions
+  towerXs.forEach((tx) => buildLatticeTowerAt(tx, towerZ, 0));
+
+  // Transition lattice tower linking HV corridor (x=27.6, z=9.65) to Substation North Gantry (x=42, z=19.5)
+  buildLatticeTowerAt(37.2, 13.4, -Math.PI / 4);
+
+  const addCatenaryWire = (p1: THREE.Vector3, p2: THREE.Vector3, sag = 0.55) => {
+    const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+    mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.018, 4, false), wireMat);
+    hvGroup.add(wire);
+  };
+
+  // Overhead catenary conductors spanning across street towers (west edge x=-22 to x=27.6)
   const spanAnchors = [
     towerXs.map((tx) => new THREE.Vector3(tx, 7.02, towerZ - 1.4)),
     towerXs.map((tx) => new THREE.Vector3(tx, 7.02, towerZ + 1.4)),
@@ -1879,23 +1940,780 @@ function buildHighVoltageCorridor(clickableHitMeshes: THREE.Mesh[]): THREE.Group
   ];
 
   spanAnchors.forEach((pts) => {
-    const extended = [
-      new THREE.Vector3(-22, pts[0].y, pts[0].z),
-      ...pts,
-      new THREE.Vector3(22, pts[pts.length - 1].y, pts[pts.length - 1].z),
-    ];
+    const extended = [new THREE.Vector3(-22, pts[0].y, pts[0].z), ...pts];
     for (let i = 0; i < extended.length - 1; i++) {
-      const p1 = extended[i];
-      const p2 = extended[i + 1];
-      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
-      mid.y -= 0.55; // realistic catenary sag
-      const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
-      const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.018, 5, false), wireMat);
-      hvGroup.add(wire);
+      addCatenaryWire(extended[i], extended[i + 1], 0.55);
     }
   });
 
+  // Tramo 2: Substation North Outgoing Gantry (x=38.5/42/45.5, y=8.2, z=19.5) -> Transition tower (37.2, 13.4) -> Corridor tower (27.6, 9.65)
+  const transPts = [
+    new THREE.Vector3(36.2, 7.02, 14.4),
+    new THREE.Vector3(37.2, 8.72, 13.4),
+    new THREE.Vector3(38.2, 7.02, 12.4),
+  ];
+  const corridorEndPts = [
+    new THREE.Vector3(27.6, 7.02, towerZ + 1.4),
+    new THREE.Vector3(27.6, 8.72, towerZ - 1.4),
+    new THREE.Vector3(27.6, 7.02, towerZ - 1.4),
+  ];
+  const subOutGantryPts = [
+    new THREE.Vector3(38.5, 8.2, 19.5),
+    new THREE.Vector3(42.0, 8.2, 19.5),
+    new THREE.Vector3(45.5, 8.2, 19.5),
+  ];
+
+  for (let p = 0; p < 3; p++) {
+    addCatenaryWire(subOutGantryPts[p], transPts[p], 0.45);
+    addCatenaryWire(transPts[p], corridorEndPts[p], 0.5);
+  }
+  // Shield wire from Substation North Gantry spire -> Transition tower peak -> Corridor tower peak
+  addCatenaryWire(new THREE.Vector3(42.0, 10.2, 19.5), new THREE.Vector3(37.2, 11.15, 13.4), 0.3);
+  addCatenaryWire(new THREE.Vector3(37.2, 11.15, 13.4), new THREE.Vector3(27.6, 11.15, towerZ), 0.35);
+
   return hvGroup;
+}
+
+interface WindTurbineRig {
+  rotorGroup: THREE.Group;
+  beaconMat: THREE.MeshStandardMaterial;
+  speedRadPerSec: number;
+  phase: number;
+}
+
+function buildWindTurbine(
+  spec: WindTurbineSpec,
+  clickableHitMeshes: THREE.Mesh[]
+): { group: THREE.Group; rig: WindTurbineRig } {
+  const [wx, , wz] = spec.position;
+  const group = new THREE.Group();
+  group.position.set(wx, 0, wz);
+
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88, metalness: 0.05 });
+  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.94, metalness: 0.02 });
+  const towerWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.36, metalness: 0.25 });
+  const nacelleAccentMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4, metalness: 0.35 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.44, metalness: 0.72 });
+  const bladeTipMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.1 });
+  const txBlueMat = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.42, metalness: 0.48 });
+  const porcelainMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.22, metalness: 0.2 });
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: 0xef4444,
+    emissive: new THREE.Color(0xef4444),
+    emissiveIntensity: 1.8,
+    roughness: 0.25,
+  });
+
+  // Ground pad + reinforced circular plinth
+  const sitePad = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.05, 8.6), gravelMat);
+  sitePad.position.y = 0.025;
+  sitePad.receiveShadow = true;
+  group.add(sitePad);
+
+  const footing = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.0, 0.52, 16), concreteMat);
+  footing.position.y = 0.26;
+  footing.receiveShadow = true;
+  footing.castShadow = true;
+  group.add(footing);
+
+  const flangeRing = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.48, 0.16, 16), darkMetalMat);
+  flangeRing.position.y = 0.58;
+  group.add(flangeRing);
+
+  // Tapered tubular steel mast (y: 0.6 -> 24.4 m)
+  const towerH = spec.hubHeightM - 0.6;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.24, towerH, 16), towerWhiteMat);
+  mast.position.y = 0.6 + towerH / 2;
+  mast.castShadow = true;
+  mast.receiveShadow = true;
+  group.add(mast);
+
+  // Structural flange collars & base access door
+  [6.8, 13.2, 19.6].forEach((fy, idx) => {
+    const t = fy / spec.hubHeightM;
+    const r = THREE.MathUtils.lerp(1.24, 0.62, t) + 0.05;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 16), idx === 0 ? nacelleAccentMat : darkMetalMat);
+    collar.position.y = fy;
+    group.add(collar);
+  });
+
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.7, 0.16), darkMetalMat);
+  door.position.set(0, 1.45, -1.16);
+  group.add(door);
+
+  // Step-up pad-mounted transformer (690V -> 22.9kV / 60kV) beside turbine base
+  const txPad = new THREE.Group();
+  txPad.position.set(2.85, 0.05, -2.0);
+  const txConcrete = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 1.8), concreteMat);
+  txConcrete.position.y = 0.09;
+  txPad.add(txConcrete);
+  const txBody = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.35, 1.15), txBlueMat);
+  txBody.position.y = 0.85;
+  txBody.castShadow = true;
+  txPad.add(txBody);
+  const txRad = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.95, 0.72), darkMetalMat);
+  txRad.position.y = 0.82;
+  txPad.add(txRad);
+  [-0.4, 0, 0.4].forEach((bx) => {
+    const bushing = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.48, 8), porcelainMat);
+    bushing.position.set(bx, 1.72, 0);
+    txPad.add(bushing);
+  });
+  // Cable conduit from turbine base into step-up transformer
+  const baseCable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), darkMetalMat);
+  baseCable.rotation.z = Math.PI / 2;
+  baseCable.position.set(-1.35, 0.28, 0.35);
+  txPad.add(baseCable);
+  group.add(txPad);
+
+  // Nacelle (Góndola) at hub height facing -Z (toward neighborhood & substation)
+  const nacelleGroup = new THREE.Group();
+  nacelleGroup.position.set(0, spec.hubHeightM, 0);
+
+  const yawCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.36, 14), darkMetalMat);
+  yawCollar.position.y = -0.3;
+  nacelleGroup.add(yawCollar);
+
+  const nacelleBody = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.55, 4.1), towerWhiteMat);
+  nacelleBody.position.set(0, 0.3, 0.45);
+  nacelleBody.castShadow = true;
+  nacelleGroup.add(nacelleBody);
+
+  const nacelleStripe = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.24, 3.85), nacelleAccentMat);
+  nacelleStripe.position.set(0, 0.45, 0.45);
+  nacelleGroup.add(nacelleStripe);
+
+  const coolerUnit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.42, 1.35), darkMetalMat);
+  coolerUnit.position.set(0, 1.18, 1.55);
+  nacelleGroup.add(coolerUnit);
+
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), beaconMat);
+  beacon.position.set(0, 1.52, 1.9);
+  nacelleGroup.add(beacon);
+
+  // Rotating 3-blade rotor assembly (pivots around Z axis)
+  const rotorGroup = new THREE.Group();
+  rotorGroup.position.set(0, 0.3, -1.75);
+
+  const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.74, 1.65, 14), towerWhiteMat);
+  noseCone.rotation.x = -Math.PI / 2;
+  noseCone.position.z = -0.65;
+  noseCone.castShadow = true;
+  rotorGroup.add(noseCone);
+
+  const bladeLen = spec.rotorDiameterM / 2;
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(-0.18, 0);
+  bladeShape.lineTo(0.24, 0);
+  bladeShape.lineTo(0.32, bladeLen * 0.26);
+  bladeShape.lineTo(0.11, bladeLen * 0.86);
+  bladeShape.lineTo(-0.08, bladeLen * 0.86);
+  bladeShape.lineTo(-0.16, bladeLen * 0.26);
+  bladeShape.closePath();
+
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+    depth: 0.1,
+    bevelEnabled: true,
+    bevelThickness: 0.03,
+    bevelSize: 0.02,
+    bevelSegments: 1,
+  });
+  bladeGeo.translate(0, 0, -0.05);
+
+  const tipShape = new THREE.Shape();
+  tipShape.moveTo(-0.08, bladeLen * 0.86);
+  tipShape.lineTo(0.11, bladeLen * 0.86);
+  tipShape.lineTo(0.04, bladeLen);
+  tipShape.lineTo(-0.04, bladeLen);
+  tipShape.closePath();
+  const tipGeo = new THREE.ExtrudeGeometry(tipShape, { depth: 0.08, bevelEnabled: false });
+  tipGeo.translate(0, 0, -0.04);
+
+  for (let b = 0; b < 3; b++) {
+    const bladeWrap = new THREE.Group();
+    bladeWrap.rotation.z = (b * Math.PI * 2) / 3;
+
+    const rootHub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.6, 8), darkMetalMat);
+    rootHub.position.y = 0.45;
+    bladeWrap.add(rootHub);
+
+    const bladeMesh = new THREE.Mesh(bladeGeo, towerWhiteMat);
+    bladeMesh.rotation.y = 0.22; // aerodynamic pitch angle
+    bladeMesh.castShadow = true;
+    bladeWrap.add(bladeMesh);
+
+    const tipMesh = new THREE.Mesh(tipGeo, bladeTipMat);
+    tipMesh.rotation.y = 0.22;
+    bladeWrap.add(tipMesh);
+
+    rotorGroup.add(bladeWrap);
+  }
+
+  nacelleGroup.add(rotorGroup);
+  group.add(nacelleGroup);
+
+  const hitMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.4, 3.8, spec.hubHeightM + 4, 8),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitMesh.position.set(0, (spec.hubHeightM + 4) / 2, 0);
+  hitMesh.userData.equipmentType = spec.id;
+  group.add(hitMesh);
+  clickableHitMeshes.push(hitMesh);
+
+  return {
+    group,
+    rig: {
+      rotorGroup,
+      beaconMat,
+      speedRadPerSec: spec.id === 'wind-turbine-1' ? 1.15 : 1.08,
+      phase: spec.id === 'wind-turbine-1' ? 0 : 1.1,
+    },
+  };
+}
+
+interface SubstationFloodRig {
+  spot: THREE.SpotLight;
+  lensMat: THREE.MeshStandardMaterial;
+  haloMesh: THREE.Mesh;
+  haloMat: THREE.MeshBasicMaterial;
+  baseIntensity: number;
+}
+
+function buildElectricalSubstation(
+  gravelTex: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture },
+  wireMeshTex: THREE.CanvasTexture,
+  clickableHitMeshes: THREE.Mesh[],
+  isSoftwareGl: boolean
+): { group: THREE.Group; floodRigs: SubstationFloodRig[] } {
+  const subGroup = new THREE.Group();
+  const { xMin, xMax, zMin, zMax } = SUBSTATION_SPEC.bounds; // 28..56, 16.5..45.5
+  const cx = (xMin + xMax) / 2; // 42.0
+  const cz = (zMin + zMax) / 2; // 31.0
+  const w = xMax - xMin; // 28.0
+  const d = zMax - zMin; // 29.0
+
+  const gravelMat = new THREE.MeshStandardMaterial({
+    map: gravelTex.map,
+    bumpMap: gravelTex.bump,
+    bumpScale: 0.035,
+    roughness: 0.94,
+    metalness: 0.02,
+  });
+  const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.86, metalness: 0.04 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.36, metalness: 0.78 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.76 });
+  const transformerMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.44, metalness: 0.55 });
+  const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.32, metalness: 0.85 });
+  const porcelainMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.22, metalness: 0.22 });
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.72 });
+  const fenceMeshMat = new THREE.MeshStandardMaterial({
+    map: wireMeshTex,
+    transparent: true,
+    alphaTest: 0.2,
+    roughness: 0.45,
+    metalness: 0.6,
+    side: THREE.DoubleSide,
+  });
+
+  // Crushed gravel switchyard apron + concrete perimeter curb
+  const basePad = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.06, d + 0.6), concreteMat);
+  basePad.position.set(cx, 0.03, cz);
+  basePad.receiveShadow = true;
+  subGroup.add(basePad);
+
+  const gravelBed = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.5, d - 0.5), gravelMat);
+  gravelBed.rotation.x = -Math.PI / 2;
+  gravelBed.position.set(cx, 0.065, cz);
+  gravelBed.receiveShadow = true;
+  subGroup.add(gravelBed);
+
+  // Concrete cable trench connecting Control House -> Bays -> Transformer
+  const trenchMain = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 21.0), concreteMat);
+  trenchMain.position.set(37.2, 0.075, 31.0);
+  trenchMain.receiveShadow = true;
+  subGroup.add(trenchMain);
+
+  const trenchCross = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.03, 0.9), concreteMat);
+  trenchCross.position.set(40.5, 0.075, 31.0);
+  trenchCross.receiveShadow = true;
+  subGroup.add(trenchCross);
+
+  // Perimeter security fence (open 4.8m vehicular gate on West side: x=28, z=28.6..33.4)
+  const addFence = (x1: number, z1: number, x2: number, z2: number) => {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.2) return;
+    const mx = (x1 + x2) / 2;
+    const mz = (z1 + z2) / 2;
+    const ry = -Math.atan2(dz, dx);
+
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.26, 0.24), concreteMat);
+    curb.position.set(mx, 0.16, mz);
+    curb.rotation.y = ry;
+    subGroup.add(curb);
+
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.15), fenceMeshMat);
+    mesh.position.set(mx, 1.34, mz);
+    mesh.rotation.y = ry;
+    subGroup.add(mesh);
+
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.07), steelMat);
+    rail.position.set(mx, 2.42, mz);
+    rail.rotation.y = ry;
+    subGroup.add(rail);
+
+    const count = Math.max(2, Math.round(len / 3.2));
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 2.55, 8), darkSteelMat);
+      post.position.set(x1 + dx * t, 1.3, z1 + dz * t);
+      post.castShadow = true;
+      subGroup.add(post);
+    }
+  };
+
+  addFence(xMin, zMin, xMax, zMin); // North
+  addFence(xMin, zMax, xMax, zMax); // South
+  addFence(xMax, zMin, xMax, zMax); // East
+  addFence(xMin, zMin, xMin, 28.6); // West North
+  addFence(xMin, 33.4, xMin, zMax); // West South
+
+  // Open gate posts & folded gate leaves (collision-free entry)
+  [28.6, 33.4].forEach((gz) => {
+    const gPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 2.75, 10), darkSteelMat);
+    gPost.position.set(xMin, 1.4, gz);
+    subGroup.add(gPost);
+
+    const gateLeaf = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 0.08), steelMat);
+    gateLeaf.position.set(xMin + 1.1, 1.15, gz < 31 ? gz - 0.18 : gz + 0.18);
+    subGroup.add(gateLeaf);
+  });
+
+  // High-Voltage Steel Gantries (Pórticos): South Incoming (z=42.5) & North Outgoing (z=19.5)
+  const buildGantry = (gz: number) => {
+    const gGroup = new THREE.Group();
+    gGroup.position.set(42.0, 0, gz);
+
+    [-6.5, 0, 6.5].forEach((colX) => {
+      const colFoot = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.3, 0.85), concreteMat);
+      colFoot.position.set(colX, 0.15, 0);
+      gGroup.add(colFoot);
+
+      const towerCol = new THREE.Mesh(new THREE.BoxGeometry(0.42, 8.8, 0.42), steelMat);
+      towerCol.position.set(colX, 4.55, 0);
+      towerCol.castShadow = true;
+      gGroup.add(towerCol);
+
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.35, 4), steelMat);
+      spire.position.set(colX, 9.6, 0);
+      gGroup.add(spire);
+    });
+
+    // Horizontal truss girder at y = 8.6m
+    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.48, 0.45), steelMat);
+    upperBeam.position.set(0, 8.6, 0);
+    upperBeam.castShadow = true;
+    gGroup.add(upperBeam);
+
+    // 3 Phase insulator strings at x = -3.5, 0, +3.5 (world x = 38.5, 42.0, 45.5)
+    [-3.5, 0, 3.5].forEach((px) => {
+      const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.65, 8), porcelainMat);
+      ins.position.set(px, 8.2, 0);
+      gGroup.add(ins);
+    });
+
+    subGroup.add(gGroup);
+  };
+
+  buildGantry(42.5); // South Incoming Gantry
+  buildGantry(19.5); // North Outgoing Gantry
+
+  // Rigid Busbars (Barras Colectoras R-S-T) supported on porcelain post insulators
+  const phaseXs = [38.5, 42.0, 45.5];
+  [35.2, 26.8].forEach((bz) => {
+    const busBridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.18, 0.22), steelMat);
+    busBridgeBeam.position.set(42.0, 3.4, bz);
+    subGroup.add(busBridgeBeam);
+
+    [38.0, 46.0].forEach((legX) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.4, 0.22), steelMat);
+      leg.position.set(legX, 1.75, bz);
+      subGroup.add(leg);
+    });
+
+    phaseXs.forEach((px) => {
+      const postIns = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.82, 8), porcelainMat);
+      postIns.position.set(px, 3.9, bz);
+      subGroup.add(postIns);
+    });
+  });
+
+  // Rigid horizontal aluminum busbars linking phase bays
+  phaseXs.forEach((px) => {
+    const barSouth = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 5.2, 8), copperMat);
+    barSouth.rotation.x = Math.PI / 2;
+    barSouth.position.set(px, 4.35, 37.8);
+    subGroup.add(barSouth);
+
+    const barNorth = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 5.2, 8), copperMat);
+    barNorth.rotation.x = Math.PI / 2;
+    barNorth.position.set(px, 4.35, 24.2);
+    subGroup.add(barNorth);
+  });
+
+  // Grand 3-Phase Power Transformer (10 / 12.5 MVA) at (42.0, 0, 31.0)
+  const txGroup = new THREE.Group();
+  txGroup.position.set(42.0, 0.06, 31.0);
+
+  const txPad = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.22, 4.6), concreteMat);
+  txPad.position.y = 0.11;
+  txPad.receiveShadow = true;
+  txGroup.add(txPad);
+
+  const mainTank = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.8, 2.4), transformerMat);
+  mainTank.position.y = 1.62;
+  mainTank.castShadow = true;
+  mainTank.receiveShadow = true;
+  txGroup.add(mainTank);
+
+  const tankLid = new THREE.Mesh(new THREE.BoxGeometry(4.36, 0.14, 2.56), darkSteelMat);
+  tankLid.position.y = 3.08;
+  txGroup.add(tankLid);
+
+  // Cooling Radiator Fin Banks on East & West sides
+  [-2.65, 2.65].forEach((rx) => {
+    for (let f = -3; f <= 3; f++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.1, 0.09), steelMat);
+      fin.position.set(rx, 1.65, f * 0.28);
+      fin.castShadow = true;
+      txGroup.add(fin);
+    }
+    const manifoldTop = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.0, 8), darkSteelMat);
+    manifoldTop.rotation.x = Math.PI / 2;
+    manifoldTop.position.set(rx, 2.55, 0);
+    txGroup.add(manifoldTop);
+  });
+
+  // Overhead Cylindrical Conservator Tank (Tanque Conservador)
+  const conservator = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 2.8, 14), transformerMat);
+  conservator.rotation.z = Math.PI / 2;
+  conservator.position.set(-0.6, 3.85, 0.45);
+  conservator.castShadow = true;
+  txGroup.add(conservator);
+
+  [-1.3, 0.1].forEach((bx) => {
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.72, 0.1), darkSteelMat);
+    bracket.position.set(bx, 3.45, 0.45);
+    txGroup.add(bracket);
+  });
+
+  // 3 HV Bushings (South side) + 3 MV Bushings (North side)
+  [-1.3, 0, 1.3].forEach((bx) => {
+    const hvBush = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 1.15, 10), porcelainMat);
+    hvBush.position.set(bx, 3.65, 0.85);
+    hvBush.rotation.x = 0.18;
+    txGroup.add(hvBush);
+
+    const mvBush = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.105, 0.88, 10), porcelainMat);
+    mvBush.position.set(bx, 3.5, -0.85);
+    mvBush.rotation.x = -0.15;
+    txGroup.add(mvBush);
+  });
+
+  subGroup.add(txGroup);
+
+  // SF6 Circuit Breakers, Blade Disconnectors & ZnO Surge Arresters (South & North bays)
+  const buildSwitchgearBay = (bayZ: number, dirSign: number) => {
+    phaseXs.forEach((px) => {
+      // SF6 Power Breaker pole
+      const brBase = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.45, 0.65), steelMat);
+      brBase.position.set(px, 0.78, bayZ);
+      brBase.castShadow = true;
+      subGroup.add(brBase);
+
+      const brCol = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 1.65, 10), porcelainMat);
+      brCol.position.set(px, 2.32, bayZ);
+      subGroup.add(brCol);
+
+      const brHead = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.95, 10), darkSteelMat);
+      brHead.rotation.x = Math.PI / 2;
+      brHead.position.set(px, 3.22, bayZ);
+      subGroup.add(brHead);
+
+      // Tripolar Disconnector + Surge Arrester outward toward gantry
+      const discZ = bayZ + dirSign * 2.2;
+      const discPed = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.65, 0.45), steelMat);
+      discPed.position.set(px, 0.88, discZ);
+      subGroup.add(discPed);
+
+      const discInsA = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 1.15, 8), porcelainMat);
+      discInsA.position.set(px, 2.28, discZ - 0.32);
+      subGroup.add(discInsA);
+
+      const discInsB = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 1.15, 8), porcelainMat);
+      discInsB.position.set(px, 2.28, discZ + 0.32);
+      subGroup.add(discInsB);
+
+      const knifeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.72), copperMat);
+      knifeBlade.position.set(px, 2.88, discZ);
+      subGroup.add(knifeBlade);
+
+      // ZnO Surge Arrester (Pararrayos)
+      const arrZ = bayZ + dirSign * 3.8;
+      const arrPed = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), steelMat);
+      arrPed.position.set(px, 0.8, arrZ);
+      subGroup.add(arrPed);
+      const arrCol = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.3, 8), porcelainMat);
+      arrCol.position.set(px, 2.2, arrZ);
+      subGroup.add(arrCol);
+    });
+  };
+
+  buildSwitchgearBay(36.8, 1);  // South Incoming Bay (SF6 + Disconnectors + Arresters)
+  buildSwitchgearBay(25.2, -1); // North Outgoing Bay (SF6 + Disconnectors + Arresters)
+
+  // Overhead jumper conductors inside substation linking Gantries <-> Bays <-> Transformer
+  const addSubWire = (p1: THREE.Vector3, p2: THREE.Vector3, sag = 0.25) => {
+    const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+    mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    subGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 4, false), wireMat));
+  };
+
+  phaseXs.forEach((px, idx) => {
+    const txOff = (idx - 1) * 1.3 + 42.0;
+    // South Gantry -> South Disconnector -> SF6 -> Transformer HV
+    addSubWire(new THREE.Vector3(px, 8.0, 42.5), new THREE.Vector3(px, 2.9, 40.6), 0.35);
+    addSubWire(new THREE.Vector3(px, 2.9, 39.0), new THREE.Vector3(px, 3.25, 36.8), 0.12);
+    addSubWire(new THREE.Vector3(px, 4.35, 35.2), new THREE.Vector3(txOff, 4.22, 31.95), 0.22);
+    // Transformer MV -> North SF6 -> North Disconnector -> North Gantry
+    addSubWire(new THREE.Vector3(txOff, 3.95, 30.08), new THREE.Vector3(px, 4.35, 26.8), 0.2);
+    addSubWire(new THREE.Vector3(px, 3.25, 25.2), new THREE.Vector3(px, 2.9, 23.0), 0.12);
+    addSubWire(new THREE.Vector3(px, 2.9, 21.4), new THREE.Vector3(px, 8.0, 19.5), 0.35);
+  });
+
+  // Control & SCADA House (Sala de Control y Medición) at NW corner (x: 30.8..35.8, z: 20.2..25.6)
+  const ctrlGroup = new THREE.Group();
+  ctrlGroup.position.set(33.3, 0.06, 22.9);
+
+  const ctrlSlab = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.14, 5.6), concreteMat);
+  ctrlSlab.position.y = 0.07;
+  ctrlSlab.receiveShadow = true;
+  ctrlGroup.add(ctrlSlab);
+
+  const ctrlWallMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.78,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  const cwBack = new THREE.Mesh(new THREE.BoxGeometry(5.0, 3.0, 0.14), ctrlWallMat);
+  cwBack.position.set(0, 1.64, -2.6);
+  ctrlGroup.add(cwBack);
+  const cwLeft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.0, 5.2), ctrlWallMat);
+  cwLeft.position.set(-2.45, 1.64, 0);
+  ctrlGroup.add(cwLeft);
+  const cwRight = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.0, 5.2), ctrlWallMat);
+  cwRight.position.set(2.45, 1.64, 0);
+  ctrlGroup.add(cwRight);
+  const cwFrontL = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.0, 0.14), ctrlWallMat);
+  cwFrontL.position.set(-1.6, 1.64, 2.6);
+  ctrlGroup.add(cwFrontL);
+  const cwFrontR = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.0, 0.14), ctrlWallMat);
+  cwFrontR.position.set(1.6, 1.64, 2.6);
+  ctrlGroup.add(cwFrontR);
+
+  const ctrlRoof = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.12, 5.8), ctrlWallMat);
+  ctrlRoof.position.y = 3.2;
+  ctrlGroup.add(ctrlRoof);
+
+  // SCADA Protection Cabinets & Battery Rack inside Control House
+  const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 });
+  const scadaLedMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: new THREE.Color(0x38bdf8),
+    emissiveIntensity: 1.4,
+  });
+  [-1.5, -0.5, 0.5, 1.5].forEach((rx) => {
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.1, 0.65), cabinetMat);
+    rack.position.set(rx, 1.2, -1.8);
+    rack.castShadow = true;
+    ctrlGroup.add(rack);
+
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.25), scadaLedMat);
+    screen.position.set(rx, 1.55, -1.46);
+    ctrlGroup.add(screen);
+  });
+
+  subGroup.add(ctrlGroup);
+
+  // Exclusive Internal Substation High-Mast Industrial LED Floodlights (4 inside perimeter ONLY)
+  const floodRigs: SubstationFloodRig[] = [];
+  const floodCorners: [number, number][] = [
+    [xMin + 1.8, zMin + 1.8],
+    [xMax - 1.8, zMin + 1.8],
+    [xMin + 1.8, zMax - 1.8],
+    [xMax - 1.8, zMax - 1.8],
+  ];
+
+  floodCorners.forEach(([fx, fz]) => {
+    const mastGroup = new THREE.Group();
+    mastGroup.position.set(fx, 0, fz);
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.36, 10), concreteMat);
+    base.position.y = 0.18;
+    mastGroup.add(base);
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 9.0, 10), darkSteelMat);
+    pole.position.y = 4.68;
+    pole.castShadow = true;
+    mastGroup.add(pole);
+
+    const headMount = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.25), steelMat);
+    headMount.position.set(0, 9.18, 0);
+    headMount.lookAt(cx - fx, 9.18, cz - fz);
+    mastGroup.add(headMount);
+
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: new THREE.Color(0xe0f2fe),
+      emissiveIntensity: 2.4,
+      roughness: 0.2,
+    });
+    const floodFace = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.32, 0.14), lensMat);
+    floodFace.position.set(0, 9.05, 0);
+    floodFace.lookAt(cx - fx, 0, cz - fz);
+    mastGroup.add(floodFace);
+
+    subGroup.add(mastGroup);
+
+    const spot = new THREE.SpotLight(
+      new THREE.Color(0xf0f9ff),
+      isSoftwareGl ? 62 : 68,
+      36,
+      Math.PI / 2.6,
+      0.55,
+      1.35
+    );
+    spot.position.set(fx, 9.0, fz);
+    spot.target.position.set(cx, 0.5, cz);
+    subGroup.add(spot);
+    subGroup.add(spot.target);
+
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.14,
+      depthWrite: false,
+    });
+    const haloMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), haloMat);
+    haloMesh.position.set(fx, 9.05, fz);
+    subGroup.add(haloMesh);
+
+    floodRigs.push({
+      spot,
+      lensMat,
+      haloMesh,
+      haloMat,
+      baseIntensity: 68,
+    });
+  });
+
+  // Simplified collision-free hitboxes for Power Transformer, Control Room, Gantries/Switchgear, and Substation Yard
+  const subHitConfigs: { pos: [number, number, number]; size: [number, number, number] }[] = [
+    { pos: [cx, 2.2, cz], size: [6.4, 4.4, 4.4] },          // Power Transformer
+    { pos: [33.3, 1.7, 22.9], size: [5.4, 3.4, 5.8] },      // Control & SCADA Room
+    { pos: [cx, 4.5, 40.5], size: [14.0, 9.0, 5.0] },       // South HV Gantry & Switchgear Bay
+    { pos: [cx, 4.5, 21.5], size: [14.0, 9.0, 5.0] },       // North HV Gantry & Switchgear Bay
+    { pos: [cx, 0.45, cz], size: [w - 0.6, 0.9, d - 0.6] }, // Switchyard footprint
+  ];
+  subHitConfigs.forEach(({ pos, size }) => {
+    const hMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(size[0], size[1], size[2]),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hMesh.position.set(pos[0], pos[1], pos[2]);
+    hMesh.userData.equipmentType = 'substation';
+    subGroup.add(hMesh);
+    clickableHitMeshes.push(hMesh);
+  });
+
+  return { group: subGroup, floodRigs };
+}
+
+function buildWindToSubstationLines(): THREE.Group {
+  const lineGroup = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6, metalness: 0.55 });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, metalness: 0.05 });
+  const insMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.2 });
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.72 });
+
+  // Intermediate collector & transmission poles carrying power from AE-01 & AE-02 to Substation South Gantry (z=42.5)
+  const lineTowers: { x: number; z: number; yaw: number }[] = [
+    { x: -8.2, z: 49.5, yaw: 0.4 },
+    { x: 13.8, z: 49.5, yaw: 0.35 },
+    { x: 26.5, z: 48.2, yaw: 0.25 },
+    { x: 37.5, z: 46.8, yaw: 0.45 },
+  ];
+
+  lineTowers.forEach(({ x, z, yaw }) => {
+    const pGroup = new THREE.Group();
+    pGroup.position.set(x, 0, z);
+    pGroup.rotation.y = yaw;
+
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.36, 10), padMat);
+    foot.position.y = 0.18;
+    pGroup.add(foot);
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 9.2, 10), poleMat);
+    pole.position.y = 4.6;
+    pole.castShadow = true;
+    pGroup.add(pole);
+
+    const crossArm = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 0.16), poleMat);
+    crossArm.position.set(0, 8.75, 0);
+    pGroup.add(crossArm);
+
+    [-1.5, 0, 1.5].forEach((ix) => {
+      const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.45, 8), insMat);
+      ins.position.set(ix, 9.02, 0);
+      pGroup.add(ins);
+    });
+
+    lineGroup.add(pGroup);
+  });
+
+  const addLineSpan = (p1: THREE.Vector3, p2: THREE.Vector3, sag = 0.5) => {
+    const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+    mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    lineGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.02, 4, false), wireMat));
+  };
+
+  // Tramo 1A: Wind Turbine AE-01 step-up Tx (-8.15, 1.95, 54.0) -> Pole (-8.2, 9.2, 49.5) -> Pole (13.8, 9.2, 49.5)
+  [-0.4, 0, 0.4].forEach((bx, i) => {
+    const offX = (i - 1) * 1.45;
+    addLineSpan(new THREE.Vector3(-8.15 + bx, 1.95, 54.0), new THREE.Vector3(-8.2 + offX, 9.22, 49.5), 0.3);
+    addLineSpan(new THREE.Vector3(-8.2 + offX, 9.22, 49.5), new THREE.Vector3(13.8 + offX, 9.22, 49.5), 0.65);
+  });
+
+  // Tramo 1B: Wind Turbine AE-02 step-up Tx (13.85, 1.95, 54.0) -> Pole (13.8, 9.2, 49.5) -> Pole (26.5, 48.2) -> Pole (37.5, 46.8) -> Substation South Gantry (z=42.5)
+  const subGantryXs = [38.5, 42.0, 45.5];
+  [-0.4, 0, 0.4].forEach((bx, i) => {
+    const offX = (i - 1) * 1.45;
+    addLineSpan(new THREE.Vector3(13.85 + bx, 1.95, 54.0), new THREE.Vector3(13.8 + offX, 9.22, 49.5), 0.3);
+    addLineSpan(new THREE.Vector3(13.8 + offX, 9.22, 49.5), new THREE.Vector3(26.5 + offX, 9.22, 48.2), 0.45);
+    addLineSpan(new THREE.Vector3(26.5 + offX, 9.22, 48.2), new THREE.Vector3(37.5 + offX * 0.9, 9.22, 46.8), 0.42);
+    addLineSpan(new THREE.Vector3(37.5 + offX * 0.9, 9.22, 46.8), new THREE.Vector3(subGantryXs[i], 8.2, 42.5), 0.32);
+  });
+
+  return lineGroup;
 }
 
 interface LionRig {
@@ -2411,14 +3229,14 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     scene.environment = envTex;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 240);
+    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 340);
     camera.position.set(0, 14, 18);
 
     const orbitControls = new OrbitControls(camera, renderer.domElement);
     orbitControls.enableDamping = !isSoftwareGl;
     orbitControls.dampingFactor = 0.07;
     orbitControls.minDistance = 4;
-    orbitControls.maxDistance = 68;
+    orbitControls.maxDistance = 128;
     orbitControls.maxPolarAngle = Math.PI / 2 - 0.04;
     orbitControls.target.set(0, 0.5, 0.5);
 
@@ -2447,19 +3265,21 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     scene.add(hemiLight);
 
     const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.55);
-    sunLight.position.set(18, 28, 16);
+    sunLight.position.set(22, 32, 20);
     sunLight.castShadow = !isSoftwareGl;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 80;
-    sunLight.shadow.camera.left = -22;
-    sunLight.shadow.camera.right = 22;
-    sunLight.shadow.camera.top = 18;
-    sunLight.shadow.camera.bottom = -18;
+    sunLight.shadow.camera.far = 125;
+    sunLight.shadow.camera.left = -36;
+    sunLight.shadow.camera.right = 62;
+    sunLight.shadow.camera.top = 38;
+    sunLight.shadow.camera.bottom = -42;
     sunLight.shadow.bias = -0.0005;
     sunLight.shadow.normalBias = 0.02;
+    sunLight.target.position.set(14, 0, 22);
     scene.add(sunLight);
+    scene.add(sunLight.target);
 
     // Procedural Textures with bump maps & calibrated roughness
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -2471,13 +3291,14 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     const calaminaTex = createCalaminaTextures(maxAniso);
     const asphalt = createAsphaltTextures(maxAniso);
     const grass = createGrassTextures(maxAniso);
-    grass.map.repeat.set(24, 24);
-    grass.bump.repeat.set(24, 24);
+    grass.map.repeat.set(28, 28);
+    grass.bump.repeat.set(28, 28);
     const sidewalk = createSidewalkTextures(maxAniso);
     const beddingTex = createPoultryBeddingTextures(maxAniso);
     const wireMeshTex = createWireMeshTexture(maxAniso);
+    const gravelTex = createGravelTextures(maxAniso);
 
-    // Ground
+    // Ground (expanded around neighborhood, wind park, road curve & substation)
     const groundMat = new THREE.MeshStandardMaterial({
       map: grass.map,
       bumpMap: grass.bump,
@@ -2485,9 +3306,9 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       roughness: 0.94,
       metalness: 0.0,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(230, 230), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(280, 280), groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = 0;
+    ground.position.set(16, 0, 24);
     ground.receiveShadow = true;
     scene.add(ground);
 
@@ -2523,7 +3344,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     southCurb.position.set(0, 0.07, 8.62);
     scene.add(southCurb);
 
-    // Asphalt Road
+    // Asphalt Road + Lateral Curve Extension toward Substation SE-01
     const asphaltMat = new THREE.MeshStandardMaterial({
       map: asphalt.map,
       bumpMap: asphalt.bump,
@@ -2531,18 +3352,55 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       roughness: 0.84,
       metalness: 0.04,
     });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(38, 5.6), asphaltMat);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(39, 5.6), asphaltMat);
     road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.025, 5.8);
+    road.position.set(0.5, 0.025, 5.8);
     road.receiveShadow = true;
     scene.add(road);
 
+    // Quarter-circle bend centered at (19.8, 0.025, 9.4) connecting East end (z=5.8) to Southbound avenue (x=23.4)
+    const bendGeo = new THREE.RingGeometry(0.8, 6.4, 18, 1, 0, Math.PI / 2);
+    const bendRoad = new THREE.Mesh(bendGeo, asphaltMat);
+    bendRoad.rotation.x = -Math.PI / 2;
+    bendRoad.position.set(19.8, 0.026, 9.4);
+    bendRoad.receiveShadow = true;
+    scene.add(bendRoad);
+
+    // Southbound asphalt avenue along east flank of Galpón Avícola (x: 20.6..26.2, z: 9.4..33.6)
+    const southRoad = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 24.4), asphaltMat);
+    southRoad.rotation.x = -Math.PI / 2;
+    southRoad.position.set(23.4, 0.025, 21.6);
+    southRoad.receiveShadow = true;
+    scene.add(southRoad);
+
+    // Vehicular access spur into Substation gate (x: 26.2..28.4, z: 28.6..33.4)
+    const gateSpur = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.8), asphaltMat);
+    gateSpur.rotation.x = -Math.PI / 2;
+    gateSpur.position.set(27.3, 0.027, 31.0);
+    gateSpur.receiveShadow = true;
+    scene.add(gateSpur);
+
     const yellowLineMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.72, metalness: 0.0 });
-    for (let dx = -15; dx <= 15; dx += 2.6) {
+    for (let dx = -15; dx <= 18.8; dx += 2.6) {
       const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.12), yellowLineMat);
       dash.rotation.x = -Math.PI / 2;
       dash.position.set(dx, 0.032, 5.8);
       scene.add(dash);
+    }
+    // Curve centerline dashes
+    for (let a = 0.22; a <= 1.35; a += 0.36) {
+      const cDash = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.12), yellowLineMat);
+      cDash.rotation.x = -Math.PI / 2;
+      cDash.rotation.z = a - Math.PI / 2;
+      cDash.position.set(19.8 + Math.cos(a) * 3.6, 0.033, 9.4 - Math.sin(a) * 3.6);
+      scene.add(cDash);
+    }
+    // Southbound centerline dashes
+    for (let dz = 10.6; dz <= 32.2; dz += 2.6) {
+      const sDash = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1.3), yellowLineMat);
+      sDash.rotation.x = -Math.PI / 2;
+      sDash.position.set(23.4, 0.032, dz);
+      scene.add(sDash);
     }
     const whitePaintMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68, metalness: 0.0 });
     for (let dz = 3.5; dz <= 8.1; dz += 0.65) {
@@ -2551,6 +3409,11 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       stripe.position.set(-4.1, 0.032, dz);
       scene.add(stripe);
     }
+    // Substation entry threshold line
+    const gateStopLine = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 4.4), whitePaintMat);
+    gateStopLine.rotation.x = -Math.PI / 2;
+    gateStopLine.position.set(27.6, 0.033, 31.0);
+    scene.add(gateStopLine);
 
     // Cutaway Houses with textured stucco/brick walls & perimeter tiled roof eaves
     const wallSemiMat = new THREE.MeshStandardMaterial({
@@ -2961,6 +3824,23 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     const hvCorridor = buildHighVoltageCorridor(clickableHitMeshes);
     scene.add(hvCorridor);
 
+    // Wind Park (2 Giant Wind Turbines behind Galpón Avícola) + Open-Air Power Substation SE-01 + Overhead Interconnection
+    const windTurbineRigs: WindTurbineRig[] = [];
+    WIND_TURBINES.forEach((wtSpec) => {
+      const wt = buildWindTurbine(wtSpec, clickableHitMeshes);
+      scene.add(wt.group);
+      windTurbineRigs.push(wt.rig);
+    });
+
+    const substationObj = buildElectricalSubstation(
+      gravelTex,
+      wireMeshTex,
+      clickableHitMeshes,
+      isSoftwareGl
+    );
+    scene.add(substationObj.group);
+    scene.add(buildWindToSubstationLines());
+
     const lionRig = buildAnimatedLion();
     scene.add(lionRig.group);
 
@@ -3179,8 +4059,8 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         orbitControls.enabled = true;
         camera.fov = 55;
         camera.updateProjectionMatrix();
-        camera.position.set(26, 24, 30);
-        orbitControls.target.set(0, 0.5, 13.5);
+        camera.position.set(44, 38, 66);
+        orbitControls.target.set(16, 1, 25);
         orbitControls.update();
       } else {
         orbitControls.enabled = false;
@@ -3477,6 +4357,48 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         }
       }
 
+      // Wind Turbines continuous blade rotation & aviation warning beacon pulse
+      for (let w = 0; w < windTurbineRigs.length; w++) {
+        const wt = windTurbineRigs[w];
+        wt.rotorGroup.rotation.z -= wt.speedRadPerSec * dt;
+        wt.phase += dt * 3.2;
+        wt.beaconMat.emissiveIntensity = isNight
+          ? 0.9 + 1.3 * Math.max(0, Math.sin(wt.phase))
+          : 0.4 + 0.6 * Math.max(0, Math.sin(wt.phase));
+      }
+
+      // Internal Substation LED Floodlight poles (illuminate switchyard at Sunset/Night when lights are ON)
+      let anyLightEnabled = false;
+      for (const k in states) {
+        if (states[k]) {
+          anyLightEnabled = true;
+          break;
+        }
+      }
+      const subFloodBoost = anyLightEnabled ? (isNight ? 1.45 : isSunset ? 1.15 : 0.25) : 0;
+      for (let f = 0; f < substationObj.floodRigs.length; f++) {
+        const fr = substationObj.floodRigs[f];
+        fr.spot.intensity = THREE.MathUtils.damp(
+          fr.spot.intensity,
+          fr.baseIntensity * subFloodBoost,
+          8,
+          dt
+        );
+        fr.lensMat.emissiveIntensity = THREE.MathUtils.damp(
+          fr.lensMat.emissiveIntensity,
+          anyLightEnabled ? (isNight ? 3.2 : isSunset ? 2.4 : 0.6) : 0.04,
+          8,
+          dt
+        );
+        fr.haloMat.opacity = THREE.MathUtils.damp(
+          fr.haloMat.opacity,
+          anyLightEnabled ? (isNight ? 0.26 : isSunset ? 0.16 : 0.02) : 0,
+          8,
+          dt
+        );
+        fr.haloMesh.visible = fr.haloMat.opacity > 0.01;
+      }
+
       const selBId = selectedBuildingIdRef.current;
       if (selRig) {
         selectionRing.visible = true;
@@ -3495,12 +4417,26 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         selectionRing.visible = true;
         selectionRing.position.set(5.2, 0.14, 9.65);
         selectionRing.scale.setScalar(2.4);
+      } else if (selEq === 'wind-turbine-1') {
+        selectionRing.visible = true;
+        selectionRing.position.set(WIND_TURBINES[0].position[0], 0.14, WIND_TURBINES[0].position[2]);
+        selectionRing.scale.setScalar(6.5);
+      } else if (selEq === 'wind-turbine-2') {
+        selectionRing.visible = true;
+        selectionRing.position.set(WIND_TURBINES[1].position[0], 0.14, WIND_TURBINES[1].position[2]);
+        selectionRing.scale.setScalar(6.5);
+      } else if (selEq === 'substation') {
+        selectionRing.visible = true;
+        selectionRing.position.set(42.0, 0.16, 31.0);
+        selectionRing.scale.setScalar(9.5);
       } else {
         selectionRing.visible = false;
       }
 
       const selBld = selBId ? BUILDINGS.find((b) => b.id === selBId) : null;
       if (selBld) {
+        buildingHighlightMat.color.setHex(0x38bdf8);
+        buildingHighlightMat.opacity = 0.22;
         buildingHighlightMesh.visible = true;
         buildingHighlightMesh.position.set(
           (selBld.bounds.xMin + selBld.bounds.xMax) / 2,
@@ -3508,6 +4444,12 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           (selBld.bounds.zMin + selBld.bounds.zMax) / 2
         );
         buildingHighlightMesh.scale.set(selBld.widthM + 0.4, selBld.lengthM + 0.4, 1);
+      } else if (selEq === 'substation') {
+        buildingHighlightMat.color.setHex(0xf59e0b);
+        buildingHighlightMat.opacity = 0.16;
+        buildingHighlightMesh.visible = true;
+        buildingHighlightMesh.position.set(42.0, 0.08, 31.0);
+        buildingHighlightMesh.scale.set(28.4, 29.4, 1);
       } else {
         buildingHighlightMesh.visible = false;
       }
@@ -3559,9 +4501,9 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           camera.updateProjectionMatrix();
         }
 
-        exploreState.pos.y = THREE.MathUtils.clamp(exploreState.pos.y, 0.75, 18);
-        exploreState.pos.x = THREE.MathUtils.clamp(exploreState.pos.x, -32, 32);
-        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -22, 48);
+        exploreState.pos.y = THREE.MathUtils.clamp(exploreState.pos.y, 0.75, 28);
+        exploreState.pos.x = THREE.MathUtils.clamp(exploreState.pos.x, -36, 70);
+        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -24, 72);
 
         camera.position.copy(exploreState.pos);
         _vecB.set(
@@ -3609,7 +4551,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         }
         if (zoomOut) {
           _vecB.copy(orbitControls.target).sub(camera.position);
-          if (_vecB.length() < 65) {
+          if (_vecB.length() < 122) {
             camera.position.addScaledVector(_vecB.normalize(), -11 * dt);
           }
         }
@@ -3667,6 +4609,8 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         beddingTex.map,
         beddingTex.bump,
         wireMeshTex,
+        gravelTex.map,
+        gravelTex.bump,
       ].forEach((t) => t.dispose());
 
       scene.traverse((obj) => {

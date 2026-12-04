@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Download, Printer, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
-import { HOUSES, LUMINAIRES } from '../data/lightingData';
+import { HOUSES, LUMINAIRES, SUBSTATION_SPEC, WIND_TURBINES } from '../data/lightingData';
 import { LumenCalcResult } from '../utils/lumenCalculator';
 import { exportNeighborhoodPdf } from '../utils/pdfExporter';
 
@@ -9,15 +9,15 @@ interface ElectricalSchematic2DProps {
   luminaireStates: Record<string, boolean>;
 }
 
-const SCALE = 12.6;
+const SCALE = 9.4;
 const WORLD_Z_MIN = -6.2;
 
 function toSvgX(wx: number): number {
-  return 590 + wx * SCALE;
+  return 390 + wx * SCALE;
 }
 
 function toSvgY(wz: number): number {
-  return 48 + (wz - WORLD_Z_MIN) * SCALE;
+  return 42 + (wz - WORLD_Z_MIN) * SCALE;
 }
 
 export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
@@ -237,10 +237,10 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   1. MEMORIA DESCRIPTIVA DEL PROYECTO
                 </h4>
                 <p>
-                  El proyecto <strong>Presentación de planos eléctricos (Colaboraciones Mejía / Leyder)</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de tres viviendas unifamiliares norte (5.20 m × 5.20 m), vivienda sur con techo a dos aguas (4.80 m × 4.80 m) respaldada por grupo electrógeno GE-01, galpón avícola de crianza (20.00 m × 20.00 m) y alumbrado público vial LED.
+                  El proyecto <strong>Presentación de planos eléctricos (Colaboraciones Mejía / Leyder)</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de tres viviendas norte (5.20 m × 5.20 m), vivienda sur con techo a dos aguas (4.80 m × 4.80 m) respaldada por grupo electrógeno GE-01, galpón avícola (20.00 m × 20.00 m) y alumbrado público vial LED.
                 </p>
                 <p>
-                  Cada edificación cuenta con tablero de distribución protegido (<strong>TD-1, TD-2, TD-3 y T-AV</strong>) alimentado desde el Tablero General (<strong>TG</strong>) mediante interruptores termomagnéticos (ITM) e interruptores diferenciales de alta sensibilidad (30 mA).
+                  En generación y transformación, incorpora el <strong>Parque Eólico (AE-01 y AE-02, 2 × 2.0 MW · 690 V AC)</strong> conectado mediante líneas aéreas hacia la <strong>Subestación Eléctrica SE-01 (28.00 m × 29.00 m = 812.00 m², 60 / 22.9 / 10 kV · 10/12.5 MVA)</strong>, desde donde se interconecta al corredor de Alta Tensión del barrio y tableros <strong>TG, TD-1..3 y T-AV</strong>.
                 </p>
               </div>
 
@@ -250,16 +250,25 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 </h4>
                 <ul className="list-disc pl-4 space-y-1">
                   <li>
-                    <strong>Código Nacional de Electricidad - Utilización (CNE):</strong> Reglas de dimensionamiento de circuitos derivados (2×2.5 mm² TW-80 mínimo para alumbrado), caída de tensión ≤ 2.5% y puesta a tierra (Sección 060).
+                    <strong>Código Nacional de Electricidad - Utilización &amp; Suministro (CNE):</strong> Circuitos derivados 2×2.5 mm² TW-80, caída de tensión ≤ 2.5%, puesta a tierra (Sec. 060) y distancias mínimas de seguridad AT/MT en subestación SE-01.
                   </li>
                   <li>
-                    <strong>Reglamento Nacional de Edificaciones — Norma EM.010:</strong> Niveles mínimos de iluminancia en interiores (Dormitorios 100–150 lx, Salas 200 lx, Cocinas 200–300 lx) y densidad máxima de potencia.
+                    <strong>Reglamento Nacional de Edificaciones — Norma EM.010:</strong> Iluminancias mínimas en interiores (Dormitorios 100–150 lx, Salas 200 lx, Cocinas 200–300 lx) y densidad máxima de potencia.
                   </li>
                   <li>
-                    <strong>Norma Técnica DGE/MEM Alumbrado de Vías Públicas:</strong> Iluminancia media de 10–15 lx mínimos y uniformidad ≥ 0.40 en vías locales residenciales mediante luminarias LED viales de 70 W.
+                    <strong>Norma Técnica DGE/MEM Alumbrado de Vías Públicas:</strong> Iluminancia media de 10–15 lx y uniformidad ≥ 0.40 con luminarias LED viales de 70 W, más 4 reflectores LED internos exclusivos en SE-01.
                   </li>
                 </ul>
               </div>
+            </div>
+
+            <div className="border border-sky-300 bg-sky-50/70 p-3 text-[11px] font-mono text-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>SISTEMA EÓLICO Y AT/MT:</strong> {WIND_TURBINES.length} Aerogeneradores (2 × 2.0 MW = 4.0 MW · 690V→22.9kV · 60Hz) → Tramo 1 Aéreo → <strong>{SUBSTATION_SPEC.code} ({SUBSTATION_SPEC.dimensionsM} = {SUBSTATION_SPEC.areaSqm} m²)</strong>
+              </span>
+              <span className="font-bold text-sky-900">
+                {SUBSTATION_SPEC.voltageLevels} · {SUBSTATION_SPEC.installedCapacity} → Tramo 2 Corredor AT
+              </span>
             </div>
 
             {/* Cuadro de Demanda y Resumen de Cargas */}
@@ -337,70 +346,124 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               </defs>
               <rect x="20" y="20" width="1140" height="655" fill="url(#cadPaperGrid)" />
 
-              {/* Side Reference Annotations in outer margins */}
+              {/* Side Reference Annotations in outer margins (outside world bounds x: 235..916) */}
               <g fontFamily="IBM Plex Mono, monospace" fill="#334155">
-                <rect x="34" y="55" width="280" height="122" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
-                <text x="46" y="75" fontSize="9.5" fontWeight="700" fill="#0f172a">
-                  CUADRO DE ÁREAS CONSTRUIDAS
+                <rect x="28" y="42" width="196" height="128" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
+                <text x="36" y="59" fontSize="8.5" fontWeight="700" fill="#0f172a">
+                  CUADRO DE ÁREAS Y CARGAS
                 </text>
-                <text x="46" y="93" fontSize="8">· Vivienda 1, 2, 3: 5.20 m × 5.20 m (27.04 m² c/u)</text>
-                <text x="46" y="109" fontSize="8">· Vivienda Calamina: 4.80 m × 4.80 m (23.04 m²)</text>
-                <text x="46" y="125" fontSize="8">· Grupo Electrógeno GE-01: 220V · 60Hz · 1800 RPM</text>
-                <text x="46" y="141" fontSize="8">· Galpón Avícola: 20.00 m × 20.00 m (400.00 m²)</text>
-                <text x="46" y="157" fontSize="8">· Alumbrado Vial: 5 Postes LED 70 W (C-AP)</text>
+                <text x="36" y="75" fontSize="7.2">· Viviendas 1-3: 5.2×5.2 m (27.0 m²)</text>
+                <text x="36" y="89" fontSize="7.2">· Viv. Calamina: 4.8×4.8 m (23.0 m²)</text>
+                <text x="36" y="103" fontSize="7.2">· Grupo GE-01: 220V · 60Hz · 1800 RPM</text>
+                <text x="36" y="117" fontSize="7.2">· Galpón Avícola: 20×20 m (400 m²)</text>
+                <text x="36" y="131" fontSize="7.2">· Parque Eólico: 2 × 2.0 MW (4.0 MW)</text>
+                <text x="36" y="145" fontSize="7.2">· Subestación SE-01: 28×29 m (812 m²)</text>
+                <text x="36" y="159" fontSize="7.2">· Alumbrado Vial: 5 Postes LED 70 W</text>
 
-                <rect x="866" y="55" width="280" height="98" fill="#fffbeb" stroke="#d97706" strokeWidth="1" />
-                <text x="878" y="75" fontSize="9.5" fontWeight="700" fill="#92400e">
-                  SECTOR AVÍCOLA (CIRCUITO C-AV)
+                <rect x="28" y="182" width="196" height="92" fill="#fffbeb" stroke="#d97706" strokeWidth="1" />
+                <text x="36" y="199" fontSize="8.5" fontWeight="700" fill="#92400e">
+                  SECTOR AVÍCOLA (C-AV)
                 </text>
-                <text x="878" y="93" fontSize="8">· 6 Focos Incandescentes 150 W (2700 K)</text>
-                <text x="878" y="109" fontSize="8">· Calefacción e iluminación sobre nidos</text>
-                <text x="878" y="125" fontSize="8">· Comederos centrales + nidos perimetrales</text>
-                <text x="878" y="141" fontSize="8">· Tablero T-AV con ID 30mA (CNE Sec. 120)</text>
+                <text x="36" y="215" fontSize="7.2">· 6 Focos Incandescentes 150 W</text>
+                <text x="36" y="229" fontSize="7.2">· Calefacción e iluminación nidos</text>
+                <text x="36" y="243" fontSize="7.2">· Comederos + nidos perimetrales</text>
+                <text x="36" y="257" fontSize="7.2">· Tablero T-AV + ID 30mA (CNE 120)</text>
+
+                <rect x="930" y="42" width="220" height="142" fill="#f0f9ff" stroke="#0284c7" strokeWidth="1" />
+                <text x="938" y="59" fontSize="8.5" fontWeight="700" fill="#0369a1">
+                  GENERACIÓN EÓLICA Y SE-01
+                </text>
+                <text x="938" y="75" fontSize="7.2">· AE-01 / AE-02: 2.0 MW c/u · 690V AC</text>
+                <text x="938" y="89" fontSize="7.2">· Trafo Elevador en base → Línea MT</text>
+                <text x="938" y="103" fontSize="7.2">· Tramo 1: Postes Eólicos → Pórtico Sur</text>
+                <text x="938" y="117" fontSize="7.2">· SE-01: Trafo 10/12.5 MVA (60/22.9kV)</text>
+                <text x="938" y="131" fontSize="7.2">· Patio: Interruptores SF6 + Secc. 89</text>
+                <text x="938" y="145" fontSize="7.2">· Sala SCADA + 4 Reflectores LED int.</text>
+                <text x="938" y="159" fontSize="7.2">· Tramo 2: Pórtico N → Red AT Barrio</text>
+                <text x="938" y="173" fontSize="7.2">· Prolongación Vial: Pista asfáltica E-S</text>
               </g>
 
               {/* Outer Overall Dimension Line (Top) */}
-              <line x1={toSvgX(-10.8)} y1="35" x2={toSvgX(10.8)} y2="35" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(-10.8)} y1="30" x2={toSvgX(-10.8)} y2="40" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(10.8)} y1="30" x2={toSvgX(10.8)} y2="40" stroke="#0369a1" strokeWidth="1.2" />
-              <text x={toSvgX(0)} y="31" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#0369a1">
+              <line x1={toSvgX(-10.8)} y1="34" x2={toSvgX(10.8)} y2="34" stroke="#0369a1" strokeWidth="1.2" />
+              <line x1={toSvgX(-10.8)} y1="29" x2={toSvgX(-10.8)} y2="39" stroke="#0369a1" strokeWidth="1.2" />
+              <line x1={toSvgX(10.8)} y1="29" x2={toSvgX(10.8)} y2="39" stroke="#0369a1" strokeWidth="1.2" />
+              <text x={toSvgX(0)} y="30" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.8" fontWeight="700" fill="#0369a1">
                 FRENTE CONJUNTO NORTE: 21.60 m (3 LOTES 5.20 m × 5.20 m)
               </text>
 
-              {/* Street & Sidewalks */}
-              <rect x={toSvgX(-16.5)} y={toSvgY(1.4)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1" />
-              <text x={toSvgX(-16.2)} y={toSvgY(2.45)} fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fill="#475569">
+              {/* Street & Sidewalks + Road Extension to Substation SE-01 */}
+              <rect x={toSvgX(-16.5)} y={toSvgY(1.4)} width={35.5 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1" />
+              <text x={toSvgX(-16.2)} y={toSvgY(2.45)} fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fill="#475569">
                 VEREDA NORTE (1.60 m)
               </text>
 
-              <rect x={toSvgX(-16.5)} y={toSvgY(3.0)} width={33 * SCALE} height={5.6 * SCALE} fill="#f1f5f9" stroke="#111827" strokeWidth="1.3" />
-              <line x1={toSvgX(-16.2)} y1={toSvgY(5.8)} x2={toSvgX(16.2)} y2={toSvgY(5.8)} stroke="#64748b" strokeWidth="1.2" strokeDasharray="10 7" />
-              <text x={toSvgX(0)} y={toSvgY(5.4)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="600" fill="#334155">
+              {/* Main Street + Curved Extension + Southbound Access Road to SE-01 */}
+              <path
+                d={`M ${toSvgX(-16.5)} ${toSvgY(3.0)} L ${toSvgX(19.8)} ${toSvgY(3.0)} A ${6.4 * SCALE} ${6.4 * SCALE} 0 0 1 ${toSvgX(26.2)} ${toSvgY(9.4)} L ${toSvgX(26.2)} ${toSvgY(28.2)} L ${toSvgX(28.0)} ${toSvgY(28.2)} L ${toSvgX(28.0)} ${toSvgY(33.8)} L ${toSvgX(20.6)} ${toSvgY(33.8)} L ${toSvgX(20.6)} ${toSvgY(9.4)} A ${0.8 * SCALE} ${0.8 * SCALE} 0 0 0 ${toSvgX(19.8)} ${toSvgY(8.6)} L ${toSvgX(-16.5)} ${toSvgY(8.6)} Z`}
+                fill="#f1f5f9"
+                stroke="#111827"
+                strokeWidth="1.3"
+              />
+              <path
+                d={`M ${toSvgX(-16.2)} ${toSvgY(5.8)} L ${toSvgX(19.8)} ${toSvgY(5.8)} A ${3.6 * SCALE} ${3.6 * SCALE} 0 0 1 ${toSvgX(23.4)} ${toSvgY(9.4)} L ${toSvgX(23.4)} ${toSvgY(31.0)} L ${toSvgX(27.8)} ${toSvgY(31.0)}`}
+                fill="none"
+                stroke="#64748b"
+                strokeWidth="1.1"
+                strokeDasharray="8 6"
+              />
+              <text x={toSvgX(0)} y={toSvgY(5.3)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.8" fontWeight="600" fill="#334155">
                 PISTA ASFALTADA (5.60 m) — POSTES C/7.00 m
+              </text>
+              <text
+                x={toSvgX(23.4)}
+                y={toSvgY(21.0)}
+                textAnchor="middle"
+                transform={`rotate(-90 ${toSvgX(23.4)} ${toSvgY(21.0)})`}
+                fontFamily="IBM Plex Mono, monospace"
+                fontSize="6.2"
+                fontWeight="700"
+                fill="#475569"
+              >
+                PROLONGACIÓN VIAL ACCESO SE-01
               </text>
 
               {/* Crosswalk */}
               {Array.from({ length: 6 }).map((_, i) => (
-                <rect key={`cw-${i}`} x={toSvgX(-4.6)} y={toSvgY(3.3 + i * 0.85)} width={1.0 * SCALE} height={0.45 * SCALE} fill="none" stroke="#64748b" strokeWidth="0.8" />
+                <rect key={`cw-${i}`} x={toSvgX(-4.6)} y={toSvgY(3.3 + i * 0.85)} width={1.0 * SCALE} height={0.45 * SCALE} fill="none" stroke="#64748b" strokeWidth="0.7" />
               ))}
 
               <rect x={toSvgX(-16.5)} y={toSvgY(8.6)} width={33 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1" />
-              <text x={toSvgX(-16.2)} y={toSvgY(9.6)} fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fill="#475569">
-                VEREDA SUR + LÍNEA ALTA TENSIÓN (SEIN)
+              <text x={toSvgX(-16.2)} y={toSvgY(9.6)} fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fill="#475569">
+                VEREDA SUR + LÍNEA ALTA TENSIÓN (TRAMO 2 DESDE SE-01)
               </text>
 
-              {/* HV Lattice Towers & Overhead Line */}
-              <line x1={toSvgX(-16.5)} y1={toSvgY(9.65)} x2={toSvgX(16.5)} y2={toSvgY(9.65)} stroke="#0f172a" strokeWidth="1" strokeDasharray="6 3" />
-              {[-15.5, -5.2, 5.2, 15.5].map((tx, idx) => (
+              {/* HV Lattice Towers & Overhead Line (Street Corridor + Transition to SE-01 North Gantry) */}
+              <polyline
+                points={`${toSvgX(-16.5)},${toSvgY(9.65)} ${toSvgX(27.6)},${toSvgY(9.65)} ${toSvgX(37.2)},${toSvgY(13.4)} ${toSvgX(42.0)},${toSvgY(19.5)}`}
+                fill="none"
+                stroke="#0284c7"
+                strokeWidth="1.2"
+                strokeDasharray="6 3"
+              />
+              {[-15.5, -5.2, 5.2, 15.5, 27.6].map((tx, idx) => (
                 <g key={`hv-${idx}`}>
-                  <rect x={toSvgX(tx) - 5} y={toSvgY(9.65) - 5} width="10" height="10" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.2" />
-                  <line x1={toSvgX(tx) - 5} y1={toSvgY(9.65) - 5} x2={toSvgX(tx) + 5} y2={toSvgY(9.65) + 5} stroke="#0284c7" strokeWidth="0.8" />
-                  <line x1={toSvgX(tx) + 5} y1={toSvgY(9.65) - 5} x2={toSvgX(tx) - 5} y2={toSvgY(9.65) + 5} stroke="#0284c7" strokeWidth="0.8" />
-                  <text x={toSvgX(tx)} y={toSvgY(9.65) + 14} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6" fontWeight="700" fill="#0369a1">
+                  <rect x={toSvgX(tx) - 4.5} y={toSvgY(9.65) - 4.5} width="9" height="9" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.1" />
+                  <line x1={toSvgX(tx) - 4.5} y1={toSvgY(9.65) - 4.5} x2={toSvgX(tx) + 4.5} y2={toSvgY(9.65) + 4.5} stroke="#0284c7" strokeWidth="0.7" />
+                  <line x1={toSvgX(tx) + 4.5} y1={toSvgY(9.65) - 4.5} x2={toSvgX(tx) - 4.5} y2={toSvgY(9.65) + 4.5} stroke="#0284c7" strokeWidth="0.7" />
+                  <text x={toSvgX(tx)} y={toSvgY(9.65) + 12} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.5" fontWeight="700" fill="#0369a1">
                     AT
                   </text>
                 </g>
               ))}
+              {/* Transition HV Tower (37.2, 13.4) */}
+              <g>
+                <rect x={toSvgX(37.2) - 4.5} y={toSvgY(13.4) - 4.5} width="9" height="9" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.1" />
+                <line x1={toSvgX(37.2) - 4.5} y1={toSvgY(13.4) - 4.5} x2={toSvgX(37.2) + 4.5} y2={toSvgY(13.4) + 4.5} stroke="#0284c7" strokeWidth="0.7" />
+                <line x1={toSvgX(37.2) + 4.5} y1={toSvgY(13.4) - 4.5} x2={toSvgX(37.2) - 4.5} y2={toSvgY(13.4) + 4.5} stroke="#0284c7" strokeWidth="0.7" />
+                <text x={toSvgX(37.2) + 8} y={toSvgY(13.4) + 2} fontFamily="IBM Plex Mono, monospace" fontSize="5.5" fontWeight="700" fill="#0369a1">
+                  TORRE DERIV. AT
+                </text>
+              </g>
 
               {/* Dedicated Pathway to Poultry Barn */}
               <g>
@@ -514,8 +577,149 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 />
 
                 {/* Dimension annotation */}
-                <text x={toSvgX(0)} y={toSvgY(42.3)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill="#92400e">
+                <text x={toSvgX(0)} y={toSvgY(42.5)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.2" fontWeight="700" fill="#92400e">
                   GRAN CORRAL / GALPÓN AVÍCOLA (20.00 m × 20.00 m = 400.00 m²)
+                </text>
+              </g>
+
+              {/* PARQUE EÓLICO DETRÁS DEL GALPÓN AVÍCOLA (AE-01, AE-02) + LÍNEAS TRAMO 1 -> SE-01 */}
+              <g>
+                {/* Collector / Transmission Lines from AE-01 & AE-02 through intermediate poles to SE-01 South Gantry */}
+                <polyline
+                  points={`${toSvgX(-11.0)},${toSvgY(56.0)} ${toSvgX(-8.2)},${toSvgY(49.5)} ${toSvgX(13.8)},${toSvgY(49.5)} ${toSvgX(26.5)},${toSvgY(48.2)} ${toSvgX(37.5)},${toSvgY(46.8)} ${toSvgX(42.0)},${toSvgY(42.5)}`}
+                  fill="none"
+                  stroke="#0284c7"
+                  strokeWidth="1.4"
+                  strokeDasharray="5 3"
+                />
+                <line
+                  x1={toSvgX(11.0)}
+                  y1={toSvgY(56.0)}
+                  x2={toSvgX(13.8)}
+                  y2={toSvgY(49.5)}
+                  stroke="#0284c7"
+                  strokeWidth="1.4"
+                  strokeDasharray="5 3"
+                />
+
+                {[
+                  { x: -8.2, z: 49.5 },
+                  { x: 13.8, z: 49.5 },
+                  { x: 26.5, z: 48.2 },
+                  { x: 37.5, z: 46.8 },
+                ].map((pt, idx) => (
+                  <g key={`wt-pole-${idx}`}>
+                    <circle cx={toSvgX(pt.x)} cy={toSvgY(pt.z)} r="3.2" fill="#e0f2fe" stroke="#0369a1" strokeWidth="1.1" />
+                    <text x={toSvgX(pt.x)} y={toSvgY(pt.z) + 10} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.2" fontWeight="700" fill="#0369a1">
+                      P-MT{idx + 1}
+                    </text>
+                  </g>
+                ))}
+
+                {WIND_TURBINES.map((wt) => {
+                  const wx = toSvgX(wt.position[0]);
+                  const wz = toSvgY(wt.position[2]);
+                  return (
+                    <g key={wt.id}>
+                      {/* CNE Normalized Wind Generator Symbol */}
+                      <circle cx={wx} cy={wz} r="12" fill="#e0f2fe" stroke="#0369a1" strokeWidth="1.8" />
+                      <line x1={wx} y1={wz - 16} x2={wx} y2={wz} stroke="#0f172a" strokeWidth="1.6" />
+                      <line x1={wx} y1={wz} x2={wx - 13} y2={wz + 9} stroke="#0f172a" strokeWidth="1.6" />
+                      <line x1={wx} y1={wz} x2={wx + 13} y2={wz + 9} stroke="#0f172a" strokeWidth="1.6" />
+                      <circle cx={wx} cy={wz} r="3.5" fill="#0284c7" />
+                      <text x={wx + 16} y={wz - 2} fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="700" fill="#0369a1">
+                        {wt.code} (2.0 MW)
+                      </text>
+                      <text x={wx + 16} y={wz + 8} fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fill="#334155">
+                        690V AC → Trafo MT · 60Hz
+                      </text>
+                    </g>
+                  );
+                })}
+
+                <text x={toSvgX(0)} y={toSvgY(59.4)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.2" fontWeight="700" fill="#0369a1">
+                  PARQUE EÓLICO (2 × 2.0 MW = 4.0 MW) → TRAMO 1 LÍNEA AÉREA MT/AT HACIA SE-01
+                </text>
+              </g>
+
+              {/* GRAN SUBESTACIÓN ELÉCTRICA SE-01 (x: 28..56, z: 16.5..45.5 = 28m x 29m = 812 m²) */}
+              <g>
+                <rect
+                  x={toSvgX(28.0)}
+                  y={toSvgY(16.5)}
+                  width={28.0 * SCALE}
+                  height={29.0 * SCALE}
+                  fill="#f8fafc"
+                  stroke="#0f172a"
+                  strokeWidth="2.2"
+                  strokeDasharray="6 3"
+                />
+                {/* Open West Vehicular Gate gap at z=28.6..33.4 */}
+                <line x1={toSvgX(28.0)} y1={toSvgY(28.6)} x2={toSvgX(28.0)} y2={toSvgY(33.4)} stroke="#f8fafc" strokeWidth="3.5" />
+                <text x={toSvgX(27.5)} y={toSvgY(31.2)} textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="5.6" fontWeight="700" fill="#0f172a">
+                  PORTÓN
+                </text>
+
+                {/* North & South HV Steel Gantries */}
+                <line x1={toSvgX(36.0)} y1={toSvgY(19.5)} x2={toSvgX(48.0)} y2={toSvgY(19.5)} stroke="#0f172a" strokeWidth="2.4" />
+                <text x={toSvgX(42.0)} y={toSvgY(18.6)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fontWeight="700" fill="#0369a1">
+                  PÓRTICO SALIDA AT (60 kV)
+                </text>
+
+                <line x1={toSvgX(36.0)} y1={toSvgY(42.5)} x2={toSvgX(48.0)} y2={toSvgY(42.5)} stroke="#0f172a" strokeWidth="2.4" />
+                <text x={toSvgX(42.0)} y={toSvgY(44.2)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fontWeight="700" fill="#0369a1">
+                  PÓRTICO LLEGADA EÓLICA
+                </text>
+
+                {/* Internal Switchyard Bus connecting South -> SF6 -> Power Tx -> North */}
+                <line x1={toSvgX(42.0)} y1={toSvgY(42.5)} x2={toSvgX(42.0)} y2={toSvgY(19.5)} stroke="#0284c7" strokeWidth="1.6" />
+
+                {/* Disconnector 89 & SF6 Breakers 52 */}
+                {[24.2, 37.8].map((bz, idx) => (
+                  <g key={`sf6-${idx}`}>
+                    <rect x={toSvgX(42.0) - 6} y={toSvgY(bz) - 5} width="12" height="10" fill="#ffffff" stroke="#dc2626" strokeWidth="1.4" />
+                    <text x={toSvgX(42.0) + 10} y={toSvgY(bz) + 2} fontFamily="IBM Plex Mono, monospace" fontSize="5.6" fontWeight="700" fill="#dc2626">
+                      52-SF6
+                    </text>
+                  </g>
+                ))}
+
+                {/* Normalized CNE Power Transformer Symbol (Two overlapping circles) at (42, 31) */}
+                <circle cx={toSvgX(42.0)} cy={toSvgY(31.0) - 6} r="10" fill="#fef3c7" stroke="#b45309" strokeWidth="1.8" />
+                <circle cx={toSvgX(42.0)} cy={toSvgY(31.0) + 6} r="10" fill="none" stroke="#b45309" strokeWidth="1.8" />
+                <text x={toSvgX(42.0) + 14} y={toSvgY(30.6)} fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fontWeight="700" fill="#92400e">
+                  TP-01 (10/12.5 MVA)
+                </text>
+                <text x={toSvgX(42.0) + 14} y={toSvgY(31.8)} fontFamily="IBM Plex Mono, monospace" fontSize="5.6" fill="#475569">
+                  60 / 22.9 / 10 kV · 60Hz
+                </text>
+
+                {/* Control & SCADA House */}
+                <rect x={toSvgX(30.8)} y={toSvgY(20.2)} width={5.0 * SCALE} height={5.4 * SCALE} fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.5" />
+                <text x={toSvgX(33.3)} y={toSvgY(22.6)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.5" fontWeight="700" fill="#0f172a">
+                  SALA
+                </text>
+                <text x={toSvgX(33.3)} y={toSvgY(23.9)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5.5" fontWeight="700" fill="#0f172a">
+                  SCADA
+                </text>
+
+                {/* 4 Exclusive Internal Industrial LED Floodlight Towers inside SE-01 corners */}
+                {[
+                  [29.8, 18.3],
+                  [54.2, 18.3],
+                  [29.8, 43.7],
+                  [54.2, 43.7],
+                ].map(([fx, fz], idx) => (
+                  <g key={`sub-flood-${idx}`}>
+                    <circle cx={toSvgX(fx)} cy={toSvgY(fz)} r="4" fill="#fef08a" stroke="#0369a1" strokeWidth="1.3" />
+                    <text x={toSvgX(fx)} y={toSvgY(fz) + 9} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="5" fontWeight="700" fill="#0369a1">
+                      REF.LED
+                    </text>
+                  </g>
+                ))}
+
+                <text x={toSvgX(42.0)} y={toSvgY(47.2)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="700" fill="#0f172a">
+                  SUBESTACIÓN ELÉCTRICA SE-01 (28.00 m × 29.00 m = 812.00 m²)
                 </text>
               </g>
 
@@ -690,39 +894,48 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               {/* Legend & Title Block on Page 2 */}
               <line x1="20" y1="675" x2="1160" y2="675" stroke="#111827" strokeWidth="1.8" />
               <rect x="20" y="675" width="760" height="165" fill="#ffffff" stroke="#111827" strokeWidth="1.2" />
-              <text x="34" y="695" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight="700" fill="#111827">
-                LEYENDA DE SIMBOLOGÍA ELÉCTRICA NORMALIZADA (CNE - PERÚ)
+              <text x="34" y="694" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fontWeight="700" fill="#111827">
+                LEYENDA DE SIMBOLOGÍA ELÉCTRICA NORMALIZADA (CNE UTILIZACIÓN Y SUMINISTRO - PERÚ)
               </text>
 
-              <g fontFamily="IBM Plex Mono, monospace" fontSize="9.2" fill="#111827">
-                <rect x="38" y="712" width="16" height="9" fill="#111827" />
-                <text x="64" y="720">TG / TD: Tablero General / Tablero de Distribución</text>
+              <g fontFamily="IBM Plex Mono, monospace" fontSize="8.3" fill="#111827">
+                <rect x="34" y="707" width="14" height="8" fill="#111827" />
+                <text x="56" y="714">TG / TD / T-AV: Tableros de Distribución</text>
 
-                <rect x="39" y="736" width="14" height="14" fill="#fef9c3" stroke="#dc2626" strokeWidth="1.3" />
-                <line x1="39" y1="736" x2="53" y2="750" stroke="#dc2626" strokeWidth="1" />
-                <line x1="53" y1="736" x2="39" y2="750" stroke="#dc2626" strokeWidth="1" />
-                <text x="64" y="747">Panel LED Empotrable / Adosado</text>
+                <rect x="34" y="730" width="12" height="12" fill="#fef9c3" stroke="#dc2626" strokeWidth="1.2" />
+                <line x1="34" y1="730" x2="46" y2="742" stroke="#dc2626" strokeWidth="1" />
+                <line x1="46" y1="730" x2="34" y2="742" stroke="#dc2626" strokeWidth="1" />
+                <text x="56" y="740">Panel LED / Downlight / Incandescente</text>
 
-                <circle cx="46" cy="774" r="7" fill="#fef9c3" stroke="#dc2626" strokeWidth="1.3" />
-                <line x1="41" y1="769" x2="51" y2="779" stroke="#dc2626" strokeWidth="1" />
-                <line x1="51" y1="769" x2="41" y2="779" stroke="#dc2626" strokeWidth="1" />
-                <text x="64" y="777">Downlight / Centro de Luz en Techo</text>
+                <circle cx="40" cy="762" r="4.5" fill="#ffffff" stroke="#dc2626" strokeWidth="1.2" />
+                <line x1="43" y1="759" x2="48" y2="754" stroke="#dc2626" strokeWidth="1.2" />
+                <text x="56" y="766">S / 2S / S3: Interruptores y Conmutación</text>
 
-                <circle cx="46" cy="804" r="5" fill="#ffffff" stroke="#dc2626" strokeWidth="1.3" />
-                <line x1="49" y1="801" x2="54" y2="796" stroke="#dc2626" strokeWidth="1.3" />
-                <text x="64" y="807">S / 2S / S3: Interruptor Simple / Doble / Conmutación</text>
+                <circle cx="40" cy="788" r="5.5" fill="#fef3c7" stroke="#0369a1" strokeWidth="1.4" />
+                <text x="56" y="791">AP / REF.LED: Poste Vial / Reflector SE-01</text>
 
-                <circle cx="430" cy="716" r="6" fill="#fef3c7" stroke="#0369a1" strokeWidth="1.6" />
-                <text x="448" y="720">AP: Poste Alumbrado Público LED 70W (C-AP)</text>
+                <line x1="30" y1="814" x2="50" y2="814" stroke="#dc2626" strokeWidth="1.5" />
+                <text x="56" y="817">Tubería empotrada PVC-P (TW-80) / NYY</text>
 
-                <line x1="420" y1="744" x2="442" y2="744" stroke="#dc2626" strokeWidth="1.5" />
-                <text x="448" y="748">Tubería empotrada PVC-P (2×2.5 mm² TW-80)</text>
+                {/* Right sub-column of legend: Wind & Substation CNE symbols */}
+                <circle cx="410" cy="712" r="7" fill="#e0f2fe" stroke="#0369a1" strokeWidth="1.4" />
+                <line x1="410" y1="704" x2="410" y2="712" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="410" y1="712" x2="404" y2="717" stroke="#0f172a" strokeWidth="1.2" />
+                <line x1="410" y1="712" x2="416" y2="717" stroke="#0f172a" strokeWidth="1.2" />
+                <text x="426" y="715">AE-01 / AE-02: Aerogenerador 2.0 MW (690V)</text>
 
-                <line x1="420" y1="774" x2="442" y2="774" stroke="#0369a1" strokeWidth="1.6" strokeDasharray="5 3" />
-                <text x="448" y="778">Red subterránea / Alimentador (NYY / NHX)</text>
+                <circle cx="407" cy="738" r="5.5" fill="#fef3c7" stroke="#b45309" strokeWidth="1.3" />
+                <circle cx="414" cy="738" r="5.5" fill="none" stroke="#b45309" strokeWidth="1.3" />
+                <text x="426" y="741">TP-01: Trafo de Potencia 10/12.5 MVA (SE-01)</text>
 
-                <text x="420" y="807" fill="#15803d" fontWeight="700">
-                  PAT: Pozo a Tierra R &lt; 25 Ω (CNE Sec. 060)
+                <rect x="404" y="758" width="12" height="9" fill="#ffffff" stroke="#dc2626" strokeWidth="1.3" />
+                <text x="426" y="766">52-SF6 / 89: Interruptor SF6 y Seccionador</text>
+
+                <line x1="398" y1="788" x2="420" y2="788" stroke="#0284c7" strokeWidth="1.5" strokeDasharray="5 3" />
+                <text x="426" y="791">Línea Aérea AT/MT (Tramo 1 Eólico / Tramo 2)</text>
+
+                <text x="400" y="817" fill="#15803d" fontWeight="700">
+                  PAT: Pozo y Malla a Tierra R &lt; 25 Ω / &lt; 5 Ω SE-01
                 </text>
               </g>
 
@@ -732,20 +945,20 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               <text x="970" y="698" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fontWeight="700" fill="#111827">
                 PRESENTACIÓN DE PLANOS ELÉCTRICOS
               </text>
-              <text x="795" y="732" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#111827">
-                PROYECTO: RESIDENCIAL, VIAL Y GALPÓN AVÍCOLA
+              <text x="795" y="732" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fontWeight="700" fill="#111827">
+                PROYECTO: PARQUE EÓLICO, SE-01, RESIDENCIAL Y AVÍCOLA
               </text>
-              <text x="795" y="750" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fill="#334155">
-                NORMATIVA: CNE-UTILIZACIÓN / RNE EM.010 / DGE-MEM
+              <text x="795" y="750" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#334155">
+                NORMATIVA: CNE-UTILIZACIÓN &amp; SUMINISTRO / EM.010 / DGE
               </text>
-              <text x="795" y="768" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fill="#334155">
-                ESCALA REFERENCIAL · TENSIÓN: 220V ~ 60Hz
+              <text x="795" y="768" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#334155">
+                SISTEMA: 60/22.9/10 kV · BT 220V ~ 60Hz
               </text>
-              <text x="795" y="806" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#dc2626">
-                LÁMINA: IE-02 · PLANTA DE ALUMBRADO ACOTADA
+              <text x="795" y="806" fontFamily="IBM Plex Mono, monospace" fontSize="9.2" fontWeight="700" fill="#dc2626">
+                LÁMINA: IE-02 · PLANTA INTEGRAL EÓLICA, SE-01 Y BT
               </text>
-              <text x="795" y="826" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fill="#475569">
-                CARGA TOTAL: {totalInstalledW} W ({totalPoints} LUMINARIAS) · PÁG. 2/3
+              <text x="795" y="826" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#475569">
+                GEN. EÓLICA: 4.0 MW · CARGA BT: {totalInstalledW} W ({totalPoints} PTS) · PÁG. 2/3
               </text>
             </svg>
           </article>
@@ -818,8 +1031,20 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   aria-label="Diagrama unifilar de conexiones CNE Perú"
                 >
                   <rect x="0" y="0" width="640" height="245" fill="#ffffff" />
-                  <text x="12" y="18" fontFamily="IBM Plex Mono, monospace" fontSize="11" fontWeight="700" fill="#111827">
-                    ESQUEMA UNIFILAR — TABLERO GENERAL (TG) 220V ~ 60Hz
+                  <text x="12" y="18" fontFamily="IBM Plex Mono, monospace" fontSize="10.2" fontWeight="700" fill="#111827">
+                    ESQUEMA UNIFILAR — AE-01/02 → SE-01 (60/22.9kV) → TG 220V ~ 60Hz
+                  </text>
+
+                  {/* Upstream Wind + Substation Link Box */}
+                  <rect x="260" y="29" width="366" height="44" fill="#f0f9ff" stroke="#0284c7" strokeWidth="1.2" />
+                  <text x="270" y="45" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="700" fill="#0369a1">
+                    GENERACIÓN Y AT/MT: AE-01 &amp; AE-02 (2×2.0 MW · 690V)
+                  </text>
+                  <text x="270" y="58" fontFamily="IBM Plex Mono, monospace" fontSize="7.6" fill="#334155">
+                    → SE-01 TP-01 (10/12.5 MVA · 60/22.9/10kV) → Red AT Barrio
+                  </text>
+                  <text x="270" y="69" fontFamily="IBM Plex Mono, monospace" fontSize="7.2" fill="#475569">
+                    Protección patio: 52-SF6 · Seccionador 89 · Pararrayos ZnO
                   </text>
 
                   {/* Feeder */}
@@ -828,13 +1053,13 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   <text x="48" y="51" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8" fontWeight="700" fill="#111827">
                     kWh
                   </text>
-                  <text x="68" y="51" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fill="#111827">
+                  <text x="68" y="51" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fill="#111827">
                     Acometida 2×10 mm² NHX-90
                   </text>
 
                   {/* ITM General */}
                   <path d="M 48 72 Q 59 80 48 88" fill="none" stroke="#dc2626" strokeWidth="2" />
-                  <text x="68" y="84" fontFamily="IBM Plex Mono, monospace" fontSize="9.5" fontWeight="700" fill="#dc2626">
+                  <text x="68" y="84" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fontWeight="700" fill="#dc2626">
                     ITM General 2×40 A (10 kA)
                   </text>
 

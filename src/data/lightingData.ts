@@ -89,6 +89,93 @@ export const HV_TOWER_SPEC: HighVoltageTowerSpec = {
     'Estructura metálica reticulada diseñada para el transporte de energía eléctrica en alta tensión a grandes distancias con mínimas pérdidas por efecto Joule (I²R). Eleva la tensión desde las centrales de generación hasta las subestaciones de transformación antes de reducirla a media (10/22.9 kV) y baja tensión (220V) para uso residencial. Sus aisladores aíslan eléctricamente las fases energizadas respecto a la torre puesta a tierra, cumpliendo estrictas distancias de seguridad sobre vías públicas según el CNE-Suministro del Perú.',
 };
 
+export interface WindTurbineSpec {
+  id: 'wind-turbine-1' | 'wind-turbine-2';
+  code: string;
+  name: string;
+  model: string;
+  ratedPower: string;
+  generationVoltage: string;
+  frequency: string;
+  windSpeed: string;
+  hubHeightM: number;
+  rotorDiameterM: number;
+  position: [number, number, number];
+  normRef: string;
+  description: string;
+}
+
+export const WIND_TURBINES: WindTurbineSpec[] = [
+  {
+    id: 'wind-turbine-1',
+    code: 'AE-01',
+    name: 'Aerogenerador Industrial Tripala Oeste (2.0 MW)',
+    model: 'MS-WT2000-60HZ',
+    ratedPower: '2.0 MW (2,000 kW nominales · Parque total 4.0 MW)',
+    generationVoltage: '690 V AC trifásico con transformador elevador integrado a 22.9 kV / 60 kV',
+    frequency: '60 Hz (Sincronizado con el SEIN - Perú)',
+    windSpeed: '12.0 m/s nominal (Arranque 3.5 m/s · Corte 25.0 m/s)',
+    hubHeightM: 24.4,
+    rotorDiameterM: 21.0,
+    position: [-11.0, 0, 56.0],
+    normRef: 'CNE - Suministro 2011 / Procedimiento COES PR-20 (Integración de Centrales RER Eólicas)',
+    description:
+      'Aerogenerador tripala de eje horizontal instalado detrás del galpón avícola que transforma la energía cinética del viento en energía eléctrica limpia con potencia nominal de 2.0 MW a 60 Hz para la red del Perú. Su generador síncrono en la góndola produce energía a 690 V AC trifásico, la cual pasa por un transformador elevador en la base hasta media/alta tensión para viajar por las líneas aéreas intermedias directamente hacia el pórtico de entrada de la Subestación Eléctrica del barrio.',
+  },
+  {
+    id: 'wind-turbine-2',
+    code: 'AE-02',
+    name: 'Aerogenerador Industrial Tripala Este (2.0 MW)',
+    model: 'MS-WT2000-60HZ',
+    ratedPower: '2.0 MW (2,000 kW nominales · Parque total 4.0 MW)',
+    generationVoltage: '690 V AC trifásico con transformador elevador integrado a 22.9 kV / 60 kV',
+    frequency: '60 Hz (Sincronizado con el SEIN - Perú)',
+    windSpeed: '12.0 m/s nominal (Arranque 3.5 m/s · Corte 25.0 m/s)',
+    hubHeightM: 24.4,
+    rotorDiameterM: 21.0,
+    position: [11.0, 0, 56.0],
+    normRef: 'CNE - Suministro 2011 / Procedimiento COES PR-20 (Integración de Centrales RER Eólicas)',
+    description:
+      'Segunda unidad generadora eólica de 2.0 MW ubicada en el sector posterior este detrás del galpón avícola, operando en paralelo con AE-01 para aportar hasta 4.0 MW de generación renovable al sistema eléctrico del barrio. Genera corriente alterna trifásica a 690 V AC y 60 Hz (estándar peruano), elevando su tensión mediante subestación compacta de base para inyectar energía por conductores aéreos ACSR hacia las barras colectoras de la Subestación Eléctrica principal.',
+  },
+];
+
+export interface SubstationSpec {
+  id: 'substation';
+  code: string;
+  name: string;
+  voltageLevels: string;
+  installedCapacity: string;
+  dimensionsM: string;
+  areaSqm: number;
+  switchgearAndProtection: string;
+  controlAndLighting: string;
+  supplyFunction: string;
+  normRef: string;
+  bounds: { xMin: number; xMax: number; zMin: number; zMax: number };
+  description: string;
+}
+
+export const SUBSTATION_SPEC: SubstationSpec = {
+  id: 'substation',
+  code: 'SE-01',
+  name: 'Subestación Eléctrica de Potencia a Cielo Abierto',
+  voltageLevels: '60 kV / 22.9 kV / 10 kV — 60 Hz (Trifásico Perú)',
+  installedCapacity: '10 / 12.5 MVA (ONAN / ONAF) · Transformador de Potencia Trifásico',
+  dimensionsM: '28.00 m × 29.00 m (Patio de llaves cercado)',
+  areaSqm: 812.0,
+  switchgearAndProtection:
+    'Pórticos de entrada y salida en acero galvanizado, barras colectoras rígidas, interruptores de potencia en SF6, seccionadores de cuchilla tripolares y pararrayos ZnO',
+  controlAndLighting:
+    'Caseta de control, medición SCADA y bancos de baterías + 4 postes altos internos con reflectores LED industriales',
+  supplyFunction:
+    'Recibe la energía generada por los 2 aerogeneradores (AE-01 y AE-02) por el pórtico sur de entrada, transforma y regula los niveles de 60 kV / 22.9 kV / 10 kV y exporta energía por el pórtico norte hacia las torres de alta tensión del barrio residencial.',
+  normRef: 'CNE - Suministro 2011 (Sección 11 y 12) / NTP-IEC 60076 / RNE Norma EM.010',
+  bounds: { xMin: 28.0, xMax: 56.0, zMin: 16.5, zMax: 45.5 },
+  description:
+    'Subestación Eléctrica de Potencia a cielo abierto de 28.00 m × 29.00 m (812.00 m²) equipada con cerco perimetral metálico, patio de grava, pórticos de alta tensión con aisladores poliméricos y barras colectoras trifásicas. Su transformador principal de 10/12.5 MVA con radiadores de enfriamiento y tanque conservador vincula los niveles de 60 kV, 22.9 kV y 10 kV a 60 Hz, protegido por interruptores en SF6, seccionadores de cuchilla, pararrayos ZnO y sala de control. Recibe la potencia del parque eólico y alimenta las torres de alta tensión que abastecen al barrio.',
+};
+
 export interface HouseDefinition {
   id: 'casa1' | 'casa2' | 'casa3';
   name: string;

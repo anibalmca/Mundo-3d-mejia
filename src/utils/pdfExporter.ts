@@ -94,16 +94,16 @@ export async function exportNeighborhoodPdf(
   doc.text('2. NORMATIVA TÉCNICA APLICADA (PERÚ)', 154, 54);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.3);
+  doc.setFontSize(8.0);
   doc.setTextColor(51, 65, 85);
   const descLines = doc.splitTextToSize(
-    'El proyecto Presentación de planos eléctricos (Colaboraciones Mejía / Leyder) comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de 3 viviendas unifamiliares (5.20m x 5.20m), vivienda techo calamina (4.80m x 4.80m) respaldada por grupo electrógeno GE-01, galpón avícola de crianza (20.00m x 20.00m) y alumbrado público vial LED.',
+    'El proyecto Presentación de planos eléctricos (Colaboraciones Mejía / Leyder) abarca el diseño BT (220V ~ 60Hz) de 3 viviendas (5.20x5.20m), vivienda calamina (4.80x4.80m) con grupo GE-01, galpón avícola (20x20m) y alumbrado vial LED; integrado al Parque Eólico (AE-01/AE-02, 2x2.0 MW) y la Subestación SE-01 (28x29m = 812 m², 60/22.9/10 kV · 10/12.5 MVA).',
     120
   );
   doc.text(descLines, 20, 61);
 
   const normLines = doc.splitTextToSize(
-    '• CNE - Utilización (Perú): Circuitos derivados de alumbrado en conductor 2x2.5 mm² TW-80 mínimo, caída de tensión <= 2.5% y sistema de puesta a tierra (Sec. 060).\n• RNE Norma EM.010 Instalaciones Eléctricas Interiores: Iluminancias mínimas (Dormitorios 100-150 lx, Salas 200 lx, Cocinas 200-300 lx).\n• Norma Técnica DGE/MEM Alumbrado de Vías Públicas: Iluminancia promedio 10-15 lx y uniformidad >= 0.40 con luminarias viales LED de 70W.',
+    '• CNE Utilización y Suministro (Perú): Circuitos BT en 2x2.5 mm² TW-80, caída <= 2.5%, puesta a tierra (Sec. 060) y distancias de seguridad AT/MT en SE-01.\n• RNE EM.010: Iluminancias mínimas (Dormitorios 100-150 lx, Salas 200 lx, Cocinas 200-300 lx).\n• DGE/MEM Vías Públicas: Iluminancia 10-15 lx y uniformidad >= 0.40 con LED viales de 70W y 4 reflectores internos en SE-01.',
     123
   );
   doc.text(normLines, 154, 61);
@@ -166,6 +166,23 @@ export async function exportNeighborhoodPdf(
   doc.text(`${totalW} W`, cXs[5] + 1.5, cy);
   doc.text(`${totalAmps} A`, cXs[6] + 1.5, cy);
   doc.text('Acometida 2x10mm2 NHX-90 + GE-01 + PAT', cXs[7] + 1.5, cy);
+
+  cy += 9.5;
+  doc.setFillColor(240, 249, 255);
+  doc.setDrawColor(14, 116, 144);
+  doc.rect(16, cy - 4.5, pageW - 32, 11, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.0);
+  doc.setTextColor(3, 105, 161);
+  doc.text('4. SISTEMA DE GENERACIÓN EÓLICA Y SUBESTACIÓN ELÉCTRICA SE-01 (CNE - SUMINISTRO):', 19, cy);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.6);
+  doc.setTextColor(15, 23, 42);
+  doc.text(
+    'AE-01 & AE-02 (2 x 2.0 MW = 4.0 MW · 690V AC / 60Hz) -> Tramo 1 Aéreo -> SE-01 (28x29m = 812 m², Trafo 10/12.5 MVA, 60/22.9/10 kV, SF6, SCADA, 4 Ref. LED int.) -> Tramo 2 Corredor AT.',
+    19,
+    cy + 4.4
+  );
 
   // ================= PÁGINA 2: PLANO ARQUITECTÓNICO Y DISTRIBUCIÓN 2D ACOTADA =================
   if (planSvg) {
