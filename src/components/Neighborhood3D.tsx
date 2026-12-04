@@ -50,6 +50,7 @@ interface Neighborhood3DProps {
   generatorOn: boolean;
   evChargingOn?: boolean;
   showLuxHeatmap?: boolean;
+  fluidMode?: boolean;
   selectedLuminaireId: string | null;
   selectedEquipment: EquipmentType | null;
   selectedBuildingId: string | null;
@@ -67,8 +68,11 @@ interface LuminaireRig {
   bulbMaterial: THREE.MeshStandardMaterial;
   haloMesh: THREE.Mesh;
   haloMaterial: THREE.MeshBasicMaterial;
+  poolMesh: THREE.Mesh;
+  poolMaterial: THREE.MeshBasicMaterial;
   hitMesh: THREE.Mesh;
   baseIntensity: number;
+  zoneKey: 'houses' | 'leyderGalpon' | 'streetEv' | 'cancha';
 }
 
 // Reusable scratch objects to eliminate per-frame GC
@@ -82,6 +86,23 @@ const _targetFog = new THREE.Color();
 const _targetSun = new THREE.Color();
 const _targetHemiSky = new THREE.Color();
 const _targetHemiGround = new THREE.Color();
+
+function createLightPoolTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+  grad.addColorStop(0.38, 'rgba(255, 255, 255, 0.42)');
+  grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.12)');
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 function createWoodTexture(maxAniso: number): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const canvas = document.createElement('canvas');
@@ -2023,19 +2044,19 @@ function buildWindTurbine(
   sitePad.receiveShadow = true;
   group.add(sitePad);
 
-  const footing = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.0, 0.52, 16), concreteMat);
+  const footing = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.0, 0.52, 12), concreteMat);
   footing.position.y = 0.26;
   footing.receiveShadow = true;
   footing.castShadow = true;
   group.add(footing);
 
-  const flangeRing = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.48, 0.16, 16), darkMetalMat);
+  const flangeRing = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.48, 0.16, 12), darkMetalMat);
   flangeRing.position.y = 0.58;
   group.add(flangeRing);
 
   // Tapered tubular steel mast (y: 0.6 -> 24.4 m)
   const towerH = spec.hubHeightM - 0.6;
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.24, towerH, 16), towerWhiteMat);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.24, towerH, 12), towerWhiteMat);
   mast.position.y = 0.6 + towerH / 2;
   mast.castShadow = true;
   mast.receiveShadow = true;
@@ -2045,7 +2066,7 @@ function buildWindTurbine(
   [6.8, 13.2, 19.6].forEach((fy, idx) => {
     const t = fy / spec.hubHeightM;
     const r = THREE.MathUtils.lerp(1.24, 0.62, t) + 0.05;
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 16), idx === 0 ? nacelleAccentMat : darkMetalMat);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.12, 12), idx === 0 ? nacelleAccentMat : darkMetalMat);
     collar.position.y = fy;
     group.add(collar);
   });
@@ -2083,7 +2104,7 @@ function buildWindTurbine(
   const nacelleGroup = new THREE.Group();
   nacelleGroup.position.set(0, spec.hubHeightM, 0);
 
-  const yawCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.36, 14), darkMetalMat);
+  const yawCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.36, 10), darkMetalMat);
   yawCollar.position.y = -0.3;
   nacelleGroup.add(yawCollar);
 
@@ -2100,7 +2121,7 @@ function buildWindTurbine(
   coolerUnit.position.set(0, 1.18, 1.55);
   nacelleGroup.add(coolerUnit);
 
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), beaconMat);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), beaconMat);
   beacon.position.set(0, 1.52, 1.9);
   nacelleGroup.add(beacon);
 
@@ -2108,7 +2129,7 @@ function buildWindTurbine(
   const rotorGroup = new THREE.Group();
   rotorGroup.position.set(0, 0.3, -1.75);
 
-  const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.74, 1.65, 14), towerWhiteMat);
+  const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.74, 1.65, 12), towerWhiteMat);
   noseCone.rotation.x = -Math.PI / 2;
   noseCone.position.z = -0.65;
   noseCone.castShadow = true;
@@ -3015,16 +3036,16 @@ function buildDiningSet(x: number, z: number, round = false): THREE.Group {
   const cushionMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85, metalness: 0.0 });
 
   if (round) {
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 20), tableWood);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 12), tableWood);
     top.position.y = 0.74;
     top.receiveShadow = true;
     g.add(top);
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.72, 12), legMetal);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.72, 10), legMetal);
     pedestal.position.y = 0.36;
     g.add(pedestal);
 
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.04, 16), legMetal);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.04, 12), legMetal);
     base.position.y = 0.02;
     g.add(base);
   } else {
@@ -3174,6 +3195,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   generatorOn,
   evChargingOn = true,
   showLuxHeatmap = false,
+  fluidMode = false,
   selectedLuminaireId,
   selectedEquipment,
   selectedBuildingId,
@@ -3193,6 +3215,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   const generatorOnRef = useRef<boolean>(generatorOn);
   const evChargingOnRef = useRef<boolean>(evChargingOn);
   const showLuxHeatmapRef = useRef<boolean>(showLuxHeatmap);
+  const fluidModeRef = useRef<boolean>(fluidMode);
   const selectedIdRef = useRef<string | null>(selectedLuminaireId);
   const selectedEquipmentRef = useRef<EquipmentType | null>(selectedEquipment);
   const selectedBuildingIdRef = useRef<string | null>(selectedBuildingId);
@@ -3206,6 +3229,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   generatorOnRef.current = generatorOn;
   evChargingOnRef.current = evChargingOn;
   showLuxHeatmapRef.current = showLuxHeatmap;
+  fluidModeRef.current = fluidMode;
   selectedIdRef.current = selectedLuminaireId;
   selectedEquipmentRef.current = selectedEquipment;
   selectedBuildingIdRef.current = selectedBuildingId;
@@ -3217,11 +3241,16 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     applyCameraMode: (mode: WorldCameraMode) => void;
     focusLuminaire: (id: string) => void;
     resetCamera: () => void;
+    applyFluidMode: (fluid: boolean) => void;
   } | null>(null);
 
   useEffect(() => {
     sceneBridgeRef.current?.applyCameraMode(cameraMode);
   }, [cameraMode]);
+
+  useEffect(() => {
+    sceneBridgeRef.current?.applyFluidMode(fluidMode);
+  }, [fluidMode]);
 
   useEffect(() => {
     if (focusTargetRequest) {
@@ -3254,6 +3283,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       }
     })();
 
+    const initialFluid = fluidModeRef.current || isSoftwareGl;
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
@@ -3264,9 +3294,10 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(initialFluid ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.enabled = !initialFluid;
+    renderer.shadowMap.autoUpdate = !initialFluid;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     container.appendChild(renderer.domElement);
@@ -3294,7 +3325,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     camera.position.set(0, 14, 18);
 
     const orbitControls = new OrbitControls(camera, renderer.domElement);
-    orbitControls.enableDamping = !isSoftwareGl;
+    orbitControls.enableDamping = !initialFluid;
     orbitControls.dampingFactor = 0.07;
     orbitControls.minDistance = 4;
     orbitControls.maxDistance = 128;
@@ -3327,7 +3358,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
 
     const sunLight = new THREE.DirectionalLight(0xfff4dc, 1.55);
     sunLight.position.set(22, 32, 20);
-    sunLight.castShadow = !isSoftwareGl;
+    sunLight.castShadow = !initialFluid;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 2;
@@ -3935,7 +3966,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     const lionRig = buildAnimatedLion();
     scene.add(lionRig.group);
 
-    const selectionRingGeo = new THREE.RingGeometry(0.32, 0.42, 32);
+    const selectionRingGeo = new THREE.RingGeometry(0.32, 0.42, 20);
     const selectionRingMat = new THREE.MeshBasicMaterial({
       color: 0xf59e0b,
       side: THREE.DoubleSide,
@@ -3960,8 +3991,80 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     buildingHighlightMesh.visible = false;
     scene.add(buildingHighlightMesh);
 
+    // Modo Fluido: 5 Zonal Lights + shared radial glow pool texture (replacing 35 active Point/SpotLights)
+    const lightPoolTex = createLightPoolTexture();
+    const sharedPoolGeo = new THREE.PlaneGeometry(1, 1);
+
+    const zoneLights = {
+      houses: new THREE.PointLight(0xfff1d6, 0, 28, 1.25),
+      leyderGalpon: new THREE.PointLight(0xffcf87, 0, 36, 1.25),
+      streetEv: new THREE.PointLight(0xeef6ff, 0, 44, 1.2),
+      substation: new THREE.PointLight(0xe0f2fe, 0, 38, 1.2),
+      cancha: new THREE.PointLight(0xf0f9ff, 0, 34, 1.2),
+    };
+    zoneLights.houses.position.set(0, 4.2, -2.5);
+    zoneLights.leyderGalpon.position.set(0, 5.2, 24.5);
+    zoneLights.streetEv.position.set(10, 8.0, -2.0);
+    zoneLights.substation.position.set(42, 11.5, 31.0);
+    zoneLights.cancha.position.set(41.5, 11.0, 61.5);
+    scene.add(
+      zoneLights.houses,
+      zoneLights.leyderGalpon,
+      zoneLights.streetEv,
+      zoneLights.substation,
+      zoneLights.cancha
+    );
+
+    const substationPoolMat = new THREE.MeshBasicMaterial({
+      map: lightPoolTex,
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const substationPoolMesh = new THREE.Mesh(sharedPoolGeo, substationPoolMat);
+    substationPoolMesh.rotation.x = -Math.PI / 2;
+    substationPoolMesh.position.set(42.0, 0.09, 31.0);
+    substationPoolMesh.scale.set(24, 24, 1);
+    substationPoolMesh.visible = false;
+    scene.add(substationPoolMesh);
+
+    const createFloorPool = (
+      px: number,
+      py: number,
+      pz: number,
+      diameter: number,
+      colorHex: string
+    ) => {
+      const poolMaterial = new THREE.MeshBasicMaterial({
+        map: lightPoolTex,
+        color: new THREE.Color(colorHex),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const poolMesh = new THREE.Mesh(sharedPoolGeo, poolMaterial);
+      poolMesh.rotation.x = -Math.PI / 2;
+      poolMesh.position.set(px, py, pz);
+      poolMesh.scale.set(diameter, diameter, 1);
+      poolMesh.visible = false;
+      scene.add(poolMesh);
+      return { poolMesh, poolMaterial };
+    };
+
     LUMINAIRES.forEach((spec) => {
       const [lx, ly, lz] = spec.position;
+      const zoneKey: LuminaireRig['zoneKey'] =
+        spec.category === 'reflector'
+          ? 'cancha'
+          : spec.category === 'vial' || spec.houseId === 'ev'
+          ? 'streetEv'
+          : spec.houseId === 'leyder' || spec.houseId === 'galpon'
+          ? 'leyderGalpon'
+          : 'houses';
+
       const bulbMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         emissive: new THREE.Color(spec.lightColorHex),
@@ -3986,11 +4089,11 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           poleGroup.rotation.y = Math.PI;
         }
 
-        const footing = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.35, 12), concreteBaseMat);
+        const footing = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.35, 10), concreteBaseMat);
         footing.position.y = 0.175;
         poleGroup.add(footing);
 
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.11, 4.9, 12), darkPoleMat);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.11, 4.9, 10), darkPoleMat);
         mast.position.y = 2.55;
         mast.castShadow = true;
         poleGroup.add(mast);
@@ -4000,7 +4103,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           new THREE.Vector3(0, 5.08, 0.45),
           new THREE.Vector3(0, 5.02, 1.05),
         ]);
-        const armMesh = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 12, 0.04, 8, false), darkPoleMat);
+        const armMesh = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 10, 0.04, 6, false), darkPoleMat);
         poleGroup.add(armMesh);
 
         const cobraHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.56), darkPoleMat);
@@ -4029,10 +4132,12 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         scene.add(spot);
         scene.add(spot.target);
 
-        const halo = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.8, 16, 1, true), haloMat);
+        const halo = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.8, 10, 1, true), haloMat);
         halo.position.set(lx, 2.55, isSouthPole ? 7.3 : 4.3);
         halo.rotation.x = isSouthPole ? 0.18 : -0.18;
         scene.add(halo);
+
+        const { poolMesh, poolMaterial } = createFloorPool(lx, 0.042, targetZ, 7.2, spec.lightColorHex);
 
         const hitMesh = new THREE.Mesh(
           new THREE.CylinderGeometry(0.55, 0.55, 5.2, 8),
@@ -4049,8 +4154,11 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           bulbMaterial: bulbMat,
           haloMesh: halo,
           haloMaterial: haloMat,
+          poolMesh,
+          poolMaterial,
           hitMesh,
           baseIntensity: 34,
+          zoneKey,
         });
       } else if (spec.category === 'reflector') {
         const tx = spec.targetPosition ? spec.targetPosition[0] : 41.5;
@@ -4060,14 +4168,14 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         mastGroup.position.set(lx, 0, lz);
 
         const footing = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.32, 0.38, 0.42, 12),
+          new THREE.CylinderGeometry(0.32, 0.38, 0.42, 10),
           concreteBaseMat
         );
         footing.position.y = 0.21;
         mastGroup.add(footing);
 
         const pole = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.09, 0.15, 8.2, 12),
+          new THREE.CylinderGeometry(0.09, 0.15, 8.2, 10),
           metalFixtureMat
         );
         pole.position.y = 4.3;
@@ -4107,7 +4215,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
 
         const beamDir = new THREE.Vector3(tx - lx, -8.15, tz - lz);
         const beamLen = 7.4;
-        const halo = new THREE.Mesh(new THREE.ConeGeometry(3.2, beamLen, 16, 1, true), haloMat);
+        const halo = new THREE.Mesh(new THREE.ConeGeometry(3.2, beamLen, 10, 1, true), haloMat);
         const beamNorm = beamDir.clone().normalize();
         halo.position.set(
           lx + beamNorm.x * (beamLen * 0.5),
@@ -4116,6 +4224,8 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         );
         halo.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), beamNorm);
         scene.add(halo);
+
+        const { poolMesh, poolMaterial } = createFloorPool(tx, 0.086, tz, 15.0, spec.lightColorHex);
 
         const hitMesh = new THREE.Mesh(
           new THREE.CylinderGeometry(0.65, 0.65, 8.6, 8),
@@ -4132,16 +4242,21 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           bulbMaterial: bulbMat,
           haloMesh: halo,
           haloMaterial: haloMat,
+          poolMesh,
+          poolMaterial,
           hitMesh,
           baseIntensity: 74,
+          zoneKey,
         });
       } else if (spec.houseId === 'ev') {
         const evIdx = spec.id === 'ev-led1' ? 0 : 1;
         const canopyLight = evStation.canopyLights[evIdx];
         const canopyBulbMat = evStation.canopyBulbMats[evIdx];
-        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), haloMat);
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), haloMat);
         halo.position.set(lx, ly - 0.14, lz);
         scene.add(halo);
+
+        const { poolMesh, poolMaterial } = createFloorPool(lx, 0.048, lz, 5.4, spec.lightColorHex);
 
         luminaireRigs.push({
           spec,
@@ -4149,8 +4264,11 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           bulbMaterial: canopyBulbMat,
           haloMesh: halo,
           haloMaterial: haloMat,
+          poolMesh,
+          poolMaterial,
           hitMesh: halo,
           baseIntensity: 3.4,
+          zoneKey,
         });
       } else {
         const fixGroup = new THREE.Group();
@@ -4163,32 +4281,32 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           diffuser.position.y = -0.02;
           fixGroup.add(diffuser);
         } else if (spec.category === 'downlight') {
-          const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 20), metalFixtureMat);
+          const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 12), metalFixtureMat);
           fixGroup.add(bezel);
-          const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 20), bulbMat);
+          const diffuser = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 12), bulbMat);
           diffuser.position.y = -0.02;
           fixGroup.add(diffuser);
         } else if (spec.category === 'incandescente') {
           const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.85 });
-          const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.03, 12), darkPoleMat);
+          const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.03, 10), darkPoleMat);
           canopy.position.y = 0.25;
           fixGroup.add(canopy);
-          const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8), darkPoleMat);
+          const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), darkPoleMat);
           cord.position.y = 0.14;
           fixGroup.add(cord);
-          const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.06, 12), brassMat);
+          const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.06, 10), brassMat);
           socket.position.y = 0.03;
           fixGroup.add(socket);
-          const bulbNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.072, 0.07, 14), bulbMat);
+          const bulbNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.072, 0.07, 10), bulbMat);
           bulbNeck.position.y = -0.03;
           fixGroup.add(bulbNeck);
-          const bulbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), bulbMat);
+          const bulbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), bulbMat);
           bulbSphere.position.y = -0.095;
           fixGroup.add(bulbSphere);
         } else {
           const mountPlate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.06), darkPoleMat);
           fixGroup.add(mountPlate);
-          const diffuser = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), bulbMat);
+          const diffuser = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), bulbMat);
           diffuser.position.set(0, -0.04, 0.07);
           fixGroup.add(diffuser);
         }
@@ -4215,12 +4333,18 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         point.position.set(lx, ly - 0.14, spec.category === 'braquete' ? lz + 0.18 : lz);
         scene.add(point);
 
-        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), haloMat);
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), haloMat);
         halo.position.set(lx, ly - 0.08, lz);
         scene.add(halo);
 
+        const poolDiameter =
+          spec.houseId === 'galpon' ? 7.8 : spec.category === 'braquete' ? 3.8 : 4.8;
+        const poolY = spec.houseId === 'galpon' ? 0.078 : 0.074;
+        const poolZ = spec.category === 'braquete' ? lz + 0.55 : lz;
+        const { poolMesh, poolMaterial } = createFloorPool(lx, poolY, poolZ, poolDiameter, spec.lightColorHex);
+
         const hitMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.46, 10, 10),
+          new THREE.SphereGeometry(0.46, 8, 8),
           new THREE.MeshBasicMaterial({ visible: false })
         );
         hitMesh.position.set(lx, ly - 0.05, lz);
@@ -4234,15 +4358,55 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           bulbMaterial: bulbMat,
           haloMesh: halo,
           haloMaterial: haloMat,
+          poolMesh,
+          poolMaterial,
           hitMesh,
           baseIntensity: baseInt,
+          zoneKey,
         });
       }
     });
 
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
+    // Cache all meshes that cast shadows once for zero-allocation live Modo Fluido switching
+    const shadowCastMeshes: THREE.Object3D[] = [];
+    scene.traverse((obj) => {
+      if (obj !== sunLight && obj.castShadow) {
+        shadowCastMeshes.push(obj);
+      }
+    });
+
+    const applyFluidMode = (fluid: boolean) => {
+      const effectiveLowGpu = fluid || isSoftwareGl;
+      renderer.setPixelRatio(effectiveLowGpu ? 1 : Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = !effectiveLowGpu;
+      renderer.shadowMap.autoUpdate = !effectiveLowGpu;
+      sunLight.castShadow = !effectiveLowGpu;
+      for (let i = 0; i < shadowCastMeshes.length; i++) {
+        shadowCastMeshes[i].castShadow = !effectiveLowGpu;
+      }
+      orbitControls.enableDamping = !effectiveLowGpu;
+
+      for (let i = 0; i < luminaireRigs.length; i++) {
+        luminaireRigs[i].light.visible = !effectiveLowGpu;
+      }
+      for (let f = 0; f < substationObj.floodRigs.length; f++) {
+        substationObj.floodRigs[f].spot.visible = !effectiveLowGpu;
+      }
+      zoneLights.houses.visible = effectiveLowGpu;
+      zoneLights.leyderGalpon.visible = effectiveLowGpu;
+      zoneLights.streetEv.visible = effectiveLowGpu;
+      zoneLights.substation.visible = effectiveLowGpu;
+      zoneLights.cancha.visible = effectiveLowGpu;
+
+      if (!effectiveLowGpu) {
+        renderer.shadowMap.needsUpdate = true;
+      }
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+    };
+
+    applyFluidMode(fluidModeRef.current);
 
     const applyCameraMode = (mode: WorldCameraMode) => {
       cancelTransition();
@@ -4282,7 +4446,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       applyCameraMode(cameraModeRef.current);
     };
 
-    sceneBridgeRef.current = { applyCameraMode, focusLuminaire, resetCamera };
+    sceneBridgeRef.current = { applyCameraMode, focusLuminaire, resetCamera, applyFluidMode };
     applyCameraMode(cameraModeRef.current);
 
     // Keyboard & Pointer Events
@@ -4391,6 +4555,9 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       const h = container.clientHeight || window.innerHeight;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(
+        fluidModeRef.current || isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+      );
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
@@ -4459,9 +4626,10 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       hemiLight.color.lerp(_targetHemiSky, 1 - Math.exp(-lambda * dt));
       hemiLight.groundColor.lerp(_targetHemiGround, 1 - Math.exp(-lambda * dt));
 
+      const isFluid = fluidModeRef.current || isSoftwareGl;
       const targetSunInt = tod === 'day' ? 1.55 : isSunset ? 0.72 : 0.14;
-      const targetHemiInt = tod === 'day' ? 0.75 : isSunset ? 0.42 : 0.16;
-      const targetEnvInt = tod === 'day' ? 0.8 : isSunset ? 0.44 : 0.15;
+      const targetHemiInt = tod === 'day' ? 0.75 : isSunset ? 0.42 : isFluid ? 0.24 : 0.16;
+      const targetEnvInt = tod === 'day' ? 0.8 : isSunset ? 0.44 : isFluid ? 0.22 : 0.15;
       sunLight.intensity = THREE.MathUtils.damp(sunLight.intensity, targetSunInt, lambda, dt);
       hemiLight.intensity = THREE.MathUtils.damp(hemiLight.intensity, targetHemiInt, lambda, dt);
       scene.environmentIntensity = THREE.MathUtils.damp(
@@ -4533,14 +4701,42 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       const selEq = selectedEquipmentRef.current;
       let selRig: LuminaireRig | null = null;
 
+      let housesOn = 0;
+      let housesTotal = 0;
+      let leyderGalponOn = 0;
+      let leyderGalponTotal = 0;
+      let streetEvOn = 0;
+      let streetEvTotal = 0;
+      let canchaOn = 0;
+      let canchaTotal = 0;
+
       for (let i = 0; i < luminaireRigs.length; i++) {
         const rig = luminaireRigs[i];
         const rawOn = states[rig.spec.id] ?? true;
         const isOn = rig.spec.houseId === 'leyder' ? rawOn && genActive : rawOn;
-        const targetInt = isOn ? rig.baseIntensity * boostFactor : 0;
-        rig.light.intensity = THREE.MathUtils.damp(rig.light.intensity, targetInt, 10, dt);
 
-        const targetEmissive = isOn ? (isNight ? 3.2 : 2.1) : 0.04;
+        if (rig.zoneKey === 'houses') {
+          housesTotal++;
+          if (isOn) housesOn++;
+        } else if (rig.zoneKey === 'leyderGalpon') {
+          leyderGalponTotal++;
+          if (isOn) leyderGalponOn++;
+        } else if (rig.zoneKey === 'streetEv') {
+          streetEvTotal++;
+          if (isOn) streetEvOn++;
+        } else {
+          canchaTotal++;
+          if (isOn) canchaOn++;
+        }
+
+        if (!isFluid) {
+          const targetInt = isOn ? rig.baseIntensity * boostFactor : 0;
+          rig.light.intensity = THREE.MathUtils.damp(rig.light.intensity, targetInt, 10, dt);
+        }
+
+        const targetEmissive = isOn
+          ? (isNight ? 3.2 : 2.1) * (isFluid ? 1.24 : 1.0)
+          : 0.04;
         rig.bulbMaterial.emissiveIntensity = THREE.MathUtils.damp(
           rig.bulbMaterial.emissiveIntensity,
           targetEmissive,
@@ -4548,13 +4744,47 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           dt
         );
 
-        const targetHaloOp = isOn ? (isNight ? 0.28 : isSunset ? 0.18 : 0.06) : 0;
+        const targetHaloOp = isOn
+          ? (isNight ? 0.28 : isSunset ? 0.18 : 0.06) * (isFluid ? 1.32 : 1.0)
+          : 0;
         rig.haloMaterial.opacity = THREE.MathUtils.damp(rig.haloMaterial.opacity, targetHaloOp, 10, dt);
         rig.haloMesh.visible = rig.haloMaterial.opacity > 0.01;
+
+        const targetPoolOp = isFluid && isOn ? (isNight ? 0.34 : isSunset ? 0.22 : 0.05) : 0;
+        rig.poolMaterial.opacity = THREE.MathUtils.damp(rig.poolMaterial.opacity, targetPoolOp, 10, dt);
+        rig.poolMesh.visible = rig.poolMaterial.opacity > 0.01;
 
         if (rig.spec.id === selId) {
           selRig = rig;
         }
+      }
+
+      if (isFluid) {
+        const zBoost = isNight ? 1.35 : isSunset ? 1.05 : 0.45;
+        zoneLights.houses.intensity = THREE.MathUtils.damp(
+          zoneLights.houses.intensity,
+          (housesTotal > 0 ? housesOn / housesTotal : 0) * 32 * zBoost,
+          10,
+          dt
+        );
+        zoneLights.leyderGalpon.intensity = THREE.MathUtils.damp(
+          zoneLights.leyderGalpon.intensity,
+          (leyderGalponTotal > 0 ? leyderGalponOn / leyderGalponTotal : 0) * 38 * zBoost,
+          10,
+          dt
+        );
+        zoneLights.streetEv.intensity = THREE.MathUtils.damp(
+          zoneLights.streetEv.intensity,
+          (streetEvTotal > 0 ? streetEvOn / streetEvTotal : 0) * 44 * zBoost,
+          10,
+          dt
+        );
+        zoneLights.cancha.intensity = THREE.MathUtils.damp(
+          zoneLights.cancha.intensity,
+          (canchaTotal > 0 ? canchaOn / canchaTotal : 0) * 56 * zBoost,
+          10,
+          dt
+        );
       }
 
       // Wind Turbines continuous blade rotation & aviation warning beacon pulse
@@ -4589,14 +4819,35 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         dt
       );
       const subFloodBoost = anyLightEnabled ? (isNight ? 1.45 : isSunset ? 1.15 : 0.25) : 0;
-      for (let f = 0; f < substationObj.floodRigs.length; f++) {
-        const fr = substationObj.floodRigs[f];
-        fr.spot.intensity = THREE.MathUtils.damp(
-          fr.spot.intensity,
-          fr.baseIntensity * subFloodBoost,
+      if (isFluid) {
+        zoneLights.substation.intensity = THREE.MathUtils.damp(
+          zoneLights.substation.intensity,
+          anyLightEnabled ? (isNight ? 58 : isSunset ? 42 : 14) : 0,
           8,
           dt
         );
+        substationPoolMat.opacity = THREE.MathUtils.damp(
+          substationPoolMat.opacity,
+          anyLightEnabled ? (isNight ? 0.3 : isSunset ? 0.18 : 0.04) : 0,
+          8,
+          dt
+        );
+        substationPoolMesh.visible = substationPoolMat.opacity > 0.01;
+      } else {
+        substationPoolMat.opacity = 0;
+        substationPoolMesh.visible = false;
+      }
+
+      for (let f = 0; f < substationObj.floodRigs.length; f++) {
+        const fr = substationObj.floodRigs[f];
+        if (!isFluid) {
+          fr.spot.intensity = THREE.MathUtils.damp(
+            fr.spot.intensity,
+            fr.baseIntensity * subFloodBoost,
+            8,
+            dt
+          );
+        }
         fr.lensMat.emissiveIntensity = THREE.MathUtils.damp(
           fr.lensMat.emissiveIntensity,
           anyLightEnabled ? (isNight ? 3.2 : isSunset ? 2.4 : 0.6) : 0.04,
@@ -4605,7 +4856,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         );
         fr.haloMat.opacity = THREE.MathUtils.damp(
           fr.haloMat.opacity,
-          anyLightEnabled ? (isNight ? 0.26 : isSunset ? 0.16 : 0.02) : 0,
+          anyLightEnabled ? (isNight ? 0.26 : isSunset ? 0.16 : 0.02) * (isFluid ? 1.3 : 1.0) : 0,
           8,
           dt
         );
@@ -4873,6 +5124,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         gravelTex.bump,
         turfTex.turfMap,
         turfTex.ballMap,
+        lightPoolTex,
         ...evStation.texturesToDispose,
       ].forEach((t) => t.dispose());
 

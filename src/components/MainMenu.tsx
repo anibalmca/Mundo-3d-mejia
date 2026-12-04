@@ -8,14 +8,24 @@ import {
   Sun,
   FileSpreadsheet,
   ExternalLink,
+  Download,
+  Cpu,
 } from 'lucide-react';
 import { LUMINAIRES } from '../data/lightingData';
+import { OfflineIndicator, PWAInstallButton } from './PWAControls';
 
 interface MainMenuProps {
   onEnterExplore: () => void;
   onEnterScan: () => void;
   onOpenCalculator: () => void;
   onOpenSchematic: () => void;
+  fluidMode: boolean;
+  onToggleFluidMode: () => void;
+  gpuReason?: string;
+  isOfflinePackage?: boolean;
+  downloadingOffline?: boolean;
+  offlineError?: string | null;
+  onDownloadOffline: () => void;
 }
 
 export const MainMenu: React.FC<MainMenuProps> = ({
@@ -23,6 +33,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onEnterScan,
   onOpenCalculator,
   onOpenSchematic,
+  fluidMode,
+  onToggleFluidMode,
+  gpuReason,
+  isOfflinePackage = false,
+  downloadingOffline = false,
+  offlineError = null,
+  onDownloadOffline,
 }) => {
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-slate-950 text-slate-100 flex flex-col justify-between">
@@ -42,11 +59,11 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       />
 
       {/* Top Bar Contract (3 zones) */}
-      <header className="relative z-10 mx-auto w-full max-w-6xl px-6 py-5 flex items-center justify-between gap-8 border-b border-slate-800/80">
+      <header className="relative z-10 mx-auto w-full max-w-6xl px-6 py-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80">
         <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
           Presentación de planos eléctricos
         </span>
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+        <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-300">
           <button
             type="button"
             onClick={onEnterExplore}
@@ -76,13 +93,28 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             Plano Eléctrico CNE
           </button>
         </nav>
-        <button
-          type="button"
-          onClick={onOpenSchematic}
-          className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-        >
-          Ver Esquema PDF
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <OfflineIndicator isOfflinePackage={isOfflinePackage} />
+          {!isOfflinePackage && <PWAInstallButton compact />}
+          {!isOfflinePackage && (
+            <button
+              type="button"
+              onClick={onDownloadOffline}
+              disabled={downloadingOffline}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Download className="h-3.5 w-3.5 text-emerald-400" />
+              <span>{downloadingOffline ? 'Generando...' : 'Descargar App Offline'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenSchematic}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-medium text-slate-100 hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+          >
+            Ver Esquema PDF
+          </button>
+        </div>
       </header>
 
       {/* Main Content */}
@@ -162,6 +194,42 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   </div>
                 </div>
               </button>
+            </div>
+
+            {/* Fluid Mode & Offline Bar */}
+            <div className="rounded-xl border border-slate-800 bg-slate-900/85 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Cpu className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-xs font-semibold text-white">
+                    Rendimiento 3D y Uso Sin Internet
+                  </div>
+                  <div className="text-[11px] text-slate-400 leading-snug">
+                    {gpuReason
+                      ? `${gpuReason}. Ajustable en vivo sin recargar.`
+                      : 'Optimización automática para PC de gama baja o dispositivos móviles.'}
+                  </div>
+                  {offlineError && (
+                    <div className="mt-1 text-[11px] text-rose-400">{offlineError}</div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={fluidMode}
+                  onClick={onToggleFluidMode}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    fluidMode
+                      ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                      : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+                  }`}
+                >
+                  <span>Modo Fluido: {fluidMode ? 'Activado' : 'Desactivado'}</span>
+                </button>
+              </div>
             </div>
           </div>
 

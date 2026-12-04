@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#020617"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" fill="none" stroke="#1e293b" stroke-width="8"/>
+  <g stroke="#0ea5e9" stroke-opacity="0.22" stroke-width="2">
+    <line x1="96" y1="64" x2="96" y2="448"/>
+    <line x1="176" y1="64" x2="176" y2="448"/>
+    <line x1="256" y1="64" x2="256" y2="448"/>
+    <line x1="336" y1="64" x2="336" y2="448"/>
+    <line x1="416" y1="64" x2="416" y2="448"/>
+    <line x1="64" y1="96" x2="448" y2="96"/>
+    <line x1="64" y1="176" x2="448" y2="176"/>
+    <line x1="64" y1="256" x2="448" y2="256"/>
+    <line x1="64" y1="336" x2="448" y2="336"/>
+    <line x1="64" y1="416" x2="448" y2="416"/>
+  </g>
+  <!-- 3D Isometric Blueprint Roof/Structure -->
+  <polygon points="256,88 408,168 408,344 256,424 104,344 104,168" fill="#0f172a" stroke="#38bdf8" stroke-width="10" stroke-linejoin="round"/>
+  <polyline points="104,168 256,248 408,168" fill="none" stroke="#38bdf8" stroke-width="8" stroke-linejoin="round"/>
+  <line x1="256" y1="248" x2="256" y2="424" stroke="#38bdf8" stroke-width="8"/>
+  <!-- High-Contrast Amber Electrical Bolt -->
+  <polygon points="274,142 198,266 254,266 234,368 318,240 260,240" fill="#f59e0b" stroke="#fef3c7" stroke-width="6" stroke-linejoin="round"/>
+</svg>

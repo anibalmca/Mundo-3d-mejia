@@ -19,10 +19,13 @@ import {
   Sunrise,
   ZoomIn,
   ZoomOut,
+  Cpu,
 } from 'lucide-react';
 import { BuildingSpec, EV_STATION_SPEC, LUMINAIRES, LuminaireSpec } from './data/lightingData';
 import { calculateLumenMethod, LumenCalcInput } from './utils/lumenCalculator';
 import { exportNeighborhoodPdf } from './utils/pdfExporter';
+import { detectLowEndDevice } from './utils/gpuProfiler';
+import { downloadOfflineHtmlApp } from './utils/offlineDownloader';
 import { MainMenu } from './components/MainMenu';
 import {
   EquipmentType,
@@ -37,6 +40,7 @@ import { BuildingInspector } from './components/BuildingInspector';
 import { LumenCalculator } from './components/LumenCalculator';
 import { ElectricalSchematic2D } from './components/ElectricalSchematic2D';
 import { WorldTelemetryHud } from './components/WorldTelemetryHud';
+import { OfflineIndicator } from './components/PWAControls';
 
 type AppScreen = 'menu' | 'world' | 'calculator' | 'schematic';
 
@@ -44,10 +48,17 @@ const INITIAL_LUMINAIRE_STATES: Record<string, boolean> = Object.fromEntries(
   LUMINAIRES.map((l) => [l.id, true])
 );
 
-export default function App() {
+export default function App({ isOfflinePackage = false }: { isOfflinePackage?: boolean }) {
+  const gpuProfile = useMemo(() => detectLowEndDevice(), []);
+  const offlineEnv =
+    isOfflinePackage || (typeof window !== 'undefined' && window.location.protocol === 'file:');
+
   const [screen, setScreen] = useState<AppScreen>('menu');
   const [cameraMode, setCameraMode] = useState<WorldCameraMode>('explore');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('night');
+  const [fluidMode, setFluidMode] = useState<boolean>(() => gpuProfile.isLowEnd);
+  const [downloadingOffline, setDownloadingOffline] = useState(false);
+  const [offlineError, setOfflineError] = useState<string | null>(null);
   const [luminaireStates, setLuminaireStates] = useState<Record<string, boolean>>(
     INITIAL_LUMINAIRE_STATES
   );
@@ -65,6 +76,17 @@ export default function App() {
     null
   );
   const [resetCameraSeq, setResetCameraSeq] = useState(0);
+
+  const handleDownloadOffline = async () => {
+    if (downloadingOffline) return;
+    setOfflineError(null);
+    setDownloadingOffline(true);
+    const res = await downloadOfflineHtmlApp();
+    setDownloadingOffline(false);
+    if (!res.ok) {
+      setOfflineError(res.error ?? 'Error al descargar paquete offline.');
+    }
+  };
 
   useEffect(() => {
     if (!evChargingOn) return;
@@ -148,6 +170,13 @@ export default function App() {
         onEnterScan={handleEnterScan}
         onOpenCalculator={() => setScreen('calculator')}
         onOpenSchematic={() => setScreen('schematic')}
+        fluidMode={fluidMode}
+        onToggleFluidMode={() => setFluidMode((v) => !v)}
+        gpuReason={gpuProfile.reason}
+        isOfflinePackage={offlineEnv}
+        downloadingOffline={downloadingOffline}
+        offlineError={offlineError}
+        onDownloadOffline={handleDownloadOffline}
       />
     );
   }
@@ -229,6 +258,7 @@ export default function App() {
         generatorOn={generatorOn}
         evChargingOn={evChargingOn}
         showLuxHeatmap={showLuxHeatmap}
+        fluidMode={fluidMode}
         selectedLuminaireId={selectedLuminaire?.id ?? null}
         selectedEquipment={selectedEquipment}
         selectedBuildingId={selectedBuilding?.id ?? null}
@@ -310,6 +340,23 @@ export default function App() {
             <FileText className="h-3.5 w-3.5 text-amber-400" />
             <span>Ver Esquema / Exportar PDF</span>
           </button>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={fluidMode}
+            onClick={() => setFluidMode((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              fluidMode
+                ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+            }`}
+          >
+            <Cpu className="h-3.5 w-3.5" />
+            <span>Modo Fluido: {fluidMode ? 'Activado' : 'Desactivado'}</span>
+          </button>
+
+          <OfflineIndicator isOfflinePackage={offlineEnv} />
         </div>
 
         <div className="pointer-events-auto hidden xl:flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/90 px-3.5 py-2 text-xs text-slate-300">

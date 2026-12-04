@@ -626,16 +626,16 @@ export function buildEvChargingStation(params: {
     const wheel = new THREE.Group();
     wheel.position.set(wx, 0.34, wz);
 
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 18), tireMat);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 12), tireMat);
     tire.rotation.z = Math.PI / 2;
     tire.castShadow = true;
     wheel.add(tire);
 
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.23, 14), rimMat);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.23, 10), rimMat);
     rim.rotation.z = Math.PI / 2;
     wheel.add(rim);
 
-    const centerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 10), carTrimMat);
+    const centerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 8), carTrimMat);
     centerCap.rotation.z = Math.PI / 2;
     wheel.add(centerCap);
 
@@ -658,7 +658,7 @@ export function buildEvChargingStation(params: {
     roughness: 0.68,
     metalness: 0.15,
   });
-  const cableMesh = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 26, 0.036, 8, false), cableMat);
+  const cableMesh = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 16, 0.036, 6, false), cableMat);
   cableMesh.castShadow = true;
   group.add(cableMesh);
 
