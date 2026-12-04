@@ -12,6 +12,13 @@ import {
   WIND_TURBINES,
   WindTurbineSpec,
 } from '../data/lightingData';
+import {
+  buildSyntheticFootballPitch,
+  createPhotometricLuxHeatmap,
+  createSyntheticPitchTextures,
+  updateFootballAnimation,
+  updatePhotometricLuxHeatmap,
+} from './pitchAndHeatmap3D';
 
 export type TimeOfDay = 'day' | 'sunset' | 'night';
 export type WorldCameraMode = 'explore' | 'scan';
@@ -39,6 +46,7 @@ interface Neighborhood3DProps {
   timeOfDay: TimeOfDay;
   luminaireStates: Record<string, boolean>;
   generatorOn: boolean;
+  showLuxHeatmap?: boolean;
   selectedLuminaireId: string | null;
   selectedEquipment: EquipmentType | null;
   selectedBuildingId: string | null;
@@ -674,7 +682,9 @@ function buildMonumentalBrandSign(): {
   backGlowMat: THREE.MeshStandardMaterial;
 } {
   const group = new THREE.Group();
-  group.position.set(0, 0, -12.8);
+  // Relocated from behind the 3 north houses to the open background behind Galpón Avícola & right (-X) of the wind turbines
+  group.position.set(-36.5, 0, 56.5);
+  group.rotation.y = Math.PI - 0.28;
 
   const makeShape = (pts: [number, number][], holePts?: [number, number][]): THREE.Shape => {
     const s = new THREE.Shape();
@@ -2658,7 +2668,7 @@ function buildWindToSubstationLines(): THREE.Group {
   const lineTowers: { x: number; z: number; yaw: number }[] = [
     { x: -8.2, z: 49.5, yaw: 0.4 },
     { x: 13.8, z: 49.5, yaw: 0.35 },
-    { x: 26.5, z: 48.2, yaw: 0.25 },
+    { x: 27.4, z: 47.6, yaw: 0.25 },
     { x: 37.5, z: 46.8, yaw: 0.45 },
   ];
 
@@ -2703,18 +2713,21 @@ function buildWindToSubstationLines(): THREE.Group {
     addLineSpan(new THREE.Vector3(-8.2 + offX, 9.22, 49.5), new THREE.Vector3(13.8 + offX, 9.22, 49.5), 0.65);
   });
 
-  // Tramo 1B: Wind Turbine AE-02 step-up Tx (13.85, 1.95, 54.0) -> Pole (13.8, 9.2, 49.5) -> Pole (26.5, 48.2) -> Pole (37.5, 46.8) -> Substation South Gantry (z=42.5)
+  // Tramo 1B: Wind Turbine AE-02 step-up Tx (13.85, 1.95, 54.0) -> Pole (13.8, 9.2, 49.5) -> Pole (27.4, 47.6) -> Pole (37.5, 46.8) -> Substation South Gantry (z=42.5)
   const subGantryXs = [38.5, 42.0, 45.5];
   [-0.4, 0, 0.4].forEach((bx, i) => {
     const offX = (i - 1) * 1.45;
     addLineSpan(new THREE.Vector3(13.85 + bx, 1.95, 54.0), new THREE.Vector3(13.8 + offX, 9.22, 49.5), 0.3);
-    addLineSpan(new THREE.Vector3(13.8 + offX, 9.22, 49.5), new THREE.Vector3(26.5 + offX, 9.22, 48.2), 0.45);
-    addLineSpan(new THREE.Vector3(26.5 + offX, 9.22, 48.2), new THREE.Vector3(37.5 + offX * 0.9, 9.22, 46.8), 0.42);
+    addLineSpan(new THREE.Vector3(13.8 + offX, 9.22, 49.5), new THREE.Vector3(27.4 + offX, 9.22, 47.6), 0.45);
+    addLineSpan(new THREE.Vector3(27.4 + offX, 9.22, 47.6), new THREE.Vector3(37.5 + offX * 0.9, 9.22, 46.8), 0.42);
     addLineSpan(new THREE.Vector3(37.5 + offX * 0.9, 9.22, 46.8), new THREE.Vector3(subGantryXs[i], 8.2, 42.5), 0.32);
   });
 
   return lineGroup;
 }
+
+const _lionPos = new THREE.Vector3();
+const _lionTan = new THREE.Vector3();
 
 interface LionRig {
   group: THREE.Group;
@@ -2724,14 +2737,50 @@ interface LionRig {
   legBL: THREE.Group;
   legBR: THREE.Group;
   tailGroup: THREE.Group;
-  x: number;
-  dir: number; // +1 moving +X, -1 moving -X
+  roadCurve: THREE.CatmullRomCurve3;
+  curveLength: number;
+  u: number;
+  dir: 1 | -1; // +1 forward along roadCurve, -1 return along roadCurve
+  yaw: number;
   phase: number;
 }
 
 function buildAnimatedLion(): LionRig {
   const group = new THREE.Group();
-  group.position.set(-10, 0.03, 5.8);
+
+  const roadCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(-17.4, 0.03, 5.8),
+      new THREE.Vector3(-10.0, 0.03, 5.8),
+      new THREE.Vector3(0.0, 0.03, 5.8),
+      new THREE.Vector3(10.0, 0.03, 5.8),
+      new THREE.Vector3(16.5, 0.03, 5.8),
+      new THREE.Vector3(19.8, 0.03, 5.8),
+      new THREE.Vector3(21.2, 0.03, 6.08),
+      new THREE.Vector3(22.35, 0.03, 6.85),
+      new THREE.Vector3(23.12, 0.03, 8.0),
+      new THREE.Vector3(23.4, 0.03, 9.4),
+      new THREE.Vector3(23.4, 0.03, 18.0),
+      new THREE.Vector3(23.4, 0.03, 27.0),
+      new THREE.Vector3(24.2, 0.03, 31.0),
+      new THREE.Vector3(23.4, 0.03, 35.5),
+      new THREE.Vector3(23.4, 0.03, 46.5),
+      new THREE.Vector3(23.4, 0.03, 56.5),
+      new THREE.Vector3(23.6, 0.03, 59.6),
+      new THREE.Vector3(24.5, 0.03, 61.1),
+      new THREE.Vector3(25.8, 0.03, 61.5),
+    ],
+    false,
+    'centripetal',
+    0.5
+  );
+  const curveLength = roadCurve.getLength();
+  const initialU = 0.09;
+  roadCurve.getPointAt(initialU, _lionPos);
+  roadCurve.getTangentAt(initialU, _lionTan);
+  const initialYaw = Math.atan2(-_lionTan.z, _lionTan.x);
+  group.position.copy(_lionPos);
+  group.rotation.y = initialYaw;
 
   const bodyGroup = new THREE.Group();
   group.add(bodyGroup);
@@ -2841,8 +2890,11 @@ function buildAnimatedLion(): LionRig {
     legBL,
     legBR,
     tailGroup,
-    x: -10,
+    roadCurve,
+    curveLength,
+    u: initialU,
     dir: 1,
+    yaw: initialYaw,
     phase: 0,
   };
 }
@@ -3117,6 +3169,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   timeOfDay,
   luminaireStates,
   generatorOn,
+  showLuxHeatmap = false,
   selectedLuminaireId,
   selectedEquipment,
   selectedBuildingId,
@@ -3134,6 +3187,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   const timeOfDayRef = useRef<TimeOfDay>(timeOfDay);
   const luminaireStatesRef = useRef<Record<string, boolean>>(luminaireStates);
   const generatorOnRef = useRef<boolean>(generatorOn);
+  const showLuxHeatmapRef = useRef<boolean>(showLuxHeatmap);
   const selectedIdRef = useRef<string | null>(selectedLuminaireId);
   const selectedEquipmentRef = useRef<EquipmentType | null>(selectedEquipment);
   const selectedBuildingIdRef = useRef<string | null>(selectedBuildingId);
@@ -3145,6 +3199,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
   timeOfDayRef.current = timeOfDay;
   luminaireStatesRef.current = luminaireStates;
   generatorOnRef.current = generatorOn;
+  showLuxHeatmapRef.current = showLuxHeatmap;
   selectedIdRef.current = selectedLuminaireId;
   selectedEquipmentRef.current = selectedEquipment;
   selectedBuildingIdRef.current = selectedBuildingId;
@@ -3270,11 +3325,11 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
     sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 125;
+    sunLight.shadow.camera.far = 145;
     sunLight.shadow.camera.left = -36;
     sunLight.shadow.camera.right = 62;
     sunLight.shadow.camera.top = 38;
-    sunLight.shadow.camera.bottom = -42;
+    sunLight.shadow.camera.bottom = -54;
     sunLight.shadow.bias = -0.0005;
     sunLight.shadow.normalBias = 0.02;
     sunLight.target.position.set(14, 0, 22);
@@ -3297,6 +3352,7 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     const beddingTex = createPoultryBeddingTextures(maxAniso);
     const wireMeshTex = createWireMeshTexture(maxAniso);
     const gravelTex = createGravelTextures(maxAniso);
+    const turfTex = createSyntheticPitchTextures(maxAniso);
 
     // Ground (expanded around neighborhood, wind park, road curve & substation)
     const groundMat = new THREE.MeshStandardMaterial({
@@ -3366,10 +3422,10 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     bendRoad.receiveShadow = true;
     scene.add(bendRoad);
 
-    // Southbound asphalt avenue along east flank of Galpón Avícola (x: 20.6..26.2, z: 9.4..33.6)
-    const southRoad = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 24.4), asphaltMat);
+    // Southbound asphalt avenue extending past Substation SE-01 to Synthetic Football Pitch (x: 20.6..26.2, z: 9.4..64.3)
+    const southRoad = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 55.0), asphaltMat);
     southRoad.rotation.x = -Math.PI / 2;
-    southRoad.position.set(23.4, 0.025, 21.6);
+    southRoad.position.set(23.4, 0.025, 36.9);
     southRoad.receiveShadow = true;
     scene.add(southRoad);
 
@@ -3379,6 +3435,13 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     gateSpur.position.set(27.3, 0.027, 31.0);
     gateSpur.receiveShadow = true;
     scene.add(gateSpur);
+
+    // Vehicular & pedestrian access spur into Synthetic Football Pitch West gate (x: 26.2..27.6, z: 58.7..64.3)
+    const pitchSpur = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 5.6), asphaltMat);
+    pitchSpur.rotation.x = -Math.PI / 2;
+    pitchSpur.position.set(26.8, 0.027, 61.5);
+    pitchSpur.receiveShadow = true;
+    scene.add(pitchSpur);
 
     const yellowLineMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.72, metalness: 0.0 });
     for (let dx = -15; dx <= 18.8; dx += 2.6) {
@@ -3395,13 +3458,18 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
       cDash.position.set(19.8 + Math.cos(a) * 3.6, 0.033, 9.4 - Math.sin(a) * 3.6);
       scene.add(cDash);
     }
-    // Southbound centerline dashes
-    for (let dz = 10.6; dz <= 32.2; dz += 2.6) {
+    // Southbound centerline dashes extending all the way to the Synthetic Pitch entrance
+    for (let dz = 10.6; dz <= 61.2; dz += 2.6) {
       const sDash = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1.3), yellowLineMat);
       sDash.rotation.x = -Math.PI / 2;
       sDash.position.set(23.4, 0.032, dz);
       scene.add(sDash);
     }
+    // Turn dash into Synthetic Pitch entrance
+    const pitchTurnDash = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.12), yellowLineMat);
+    pitchTurnDash.rotation.x = -Math.PI / 2;
+    pitchTurnDash.position.set(25.6, 0.033, 61.5);
+    scene.add(pitchTurnDash);
     const whitePaintMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.68, metalness: 0.0 });
     for (let dz = 3.5; dz <= 8.1; dz += 0.65) {
       const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.3), whitePaintMat);
@@ -3841,6 +3909,13 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
     scene.add(substationObj.group);
     scene.add(buildWindToSubstationLines());
 
+    // Synthetic Football Pitch + 2 Animated Passing Players + Real-Time Photometric Lux Heatmap
+    const pitchObj = buildSyntheticFootballPitch(turfTex, wireMeshTex, clickableHitMeshes);
+    scene.add(pitchObj.group);
+
+    const luxHeatmap = createPhotometricLuxHeatmap();
+    scene.add(luxHeatmap.mesh);
+
     const lionRig = buildAnimatedLion();
     scene.add(lionRig.group);
 
@@ -3960,6 +4035,89 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           haloMaterial: haloMat,
           hitMesh,
           baseIntensity: 34,
+        });
+      } else if (spec.category === 'reflector') {
+        const tx = spec.targetPosition ? spec.targetPosition[0] : 41.5;
+        const tz = spec.targetPosition ? spec.targetPosition[2] : 61.5;
+
+        const mastGroup = new THREE.Group();
+        mastGroup.position.set(lx, 0, lz);
+
+        const footing = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.38, 0.42, 12),
+          concreteBaseMat
+        );
+        footing.position.y = 0.21;
+        mastGroup.add(footing);
+
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.15, 8.2, 12),
+          metalFixtureMat
+        );
+        pole.position.y = 4.3;
+        pole.castShadow = true;
+        mastGroup.add(pole);
+
+        const headBracket = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.26), darkPoleMat);
+        headBracket.position.set(0, 8.35, 0);
+        headBracket.lookAt(tx - lx, 8.35, tz - lz);
+        mastGroup.add(headBracket);
+
+        const floodHousing = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.38, 0.2), darkPoleMat);
+        floodHousing.position.set(0, 8.2, 0);
+        floodHousing.lookAt(tx - lx, 0.2, tz - lz);
+        mastGroup.add(floodHousing);
+
+        const floodLens = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.3, 0.05), bulbMat);
+        floodLens.position.set(0, 8.2, 0);
+        floodLens.lookAt(tx - lx, 0.2, tz - lz);
+        floodLens.translateZ(0.09);
+        mastGroup.add(floodLens);
+
+        scene.add(mastGroup);
+
+        const spot = new THREE.SpotLight(
+          new THREE.Color(spec.lightColorHex),
+          isSoftwareGl ? 68 : 74,
+          38,
+          Math.PI / 2.45,
+          0.54,
+          1.28
+        );
+        spot.position.set(lx, 8.15, lz);
+        spot.target.position.set(tx, 0.2, tz);
+        scene.add(spot);
+        scene.add(spot.target);
+
+        const beamDir = new THREE.Vector3(tx - lx, -8.15, tz - lz);
+        const beamLen = 7.4;
+        const halo = new THREE.Mesh(new THREE.ConeGeometry(3.2, beamLen, 16, 1, true), haloMat);
+        const beamNorm = beamDir.clone().normalize();
+        halo.position.set(
+          lx + beamNorm.x * (beamLen * 0.5),
+          8.15 + beamNorm.y * (beamLen * 0.5),
+          lz + beamNorm.z * (beamLen * 0.5)
+        );
+        halo.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), beamNorm);
+        scene.add(halo);
+
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.65, 0.65, 8.6, 8),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.position.set(lx, 4.3, lz);
+        hitMesh.userData.luminaireId = spec.id;
+        scene.add(hitMesh);
+        clickableHitMeshes.push(hitMesh);
+
+        luminaireRigs.push({
+          spec,
+          light: spot,
+          bulbMaterial: bulbMat,
+          haloMesh: halo,
+          haloMaterial: haloMat,
+          hitMesh,
+          baseIntensity: 74,
         });
       } else {
         const fixGroup = new THREE.Group();
@@ -4300,20 +4458,29 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         generatorUnit.bodyGroup.position.y = 0.1;
       }
 
-      // Animated 3D Lion patrolling back & forth along the street
-      lionRig.x += lionRig.dir * 2.1 * dt;
-      if (lionRig.x >= 15.2) {
-        lionRig.x = 15.2;
+      // Animated 3D Lion patrolling along the full asphalt road network (Houses -> Curve -> SE-01 -> Cancha)
+      lionRig.roadCurve.getTangentAt(lionRig.u, _lionTan);
+      const targetLionYaw = Math.atan2(-(_lionTan.z * lionRig.dir), _lionTan.x * lionRig.dir);
+      let yawDiff = targetLionYaw - lionRig.yaw;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      lionRig.yaw += yawDiff * (1 - Math.exp(-7.5 * dt));
+      lionRig.group.rotation.y = lionRig.yaw;
+
+      const turnSlowdown = Math.max(0.18, 1 - Math.abs(yawDiff) / Math.PI);
+      const lionSpeedMps = 3.2 * turnSlowdown;
+      lionRig.u += (lionRig.dir * lionSpeedMps * dt) / lionRig.curveLength;
+      if (lionRig.u >= 1) {
+        lionRig.u = 1;
         lionRig.dir = -1;
-      } else if (lionRig.x <= -15.2) {
-        lionRig.x = -15.2;
+      } else if (lionRig.u <= 0) {
+        lionRig.u = 0;
         lionRig.dir = 1;
       }
-      lionRig.group.position.x = lionRig.x;
-      const targetLionYaw = lionRig.dir > 0 ? 0 : Math.PI;
-      lionRig.group.rotation.y = THREE.MathUtils.damp(lionRig.group.rotation.y, targetLionYaw, 8, dt);
+      lionRig.roadCurve.getPointAt(lionRig.u, _lionPos);
+      lionRig.group.position.set(_lionPos.x, 0.03, _lionPos.z);
 
-      lionRig.phase += dt * 7.5;
+      lionRig.phase += dt * (7.2 + turnSlowdown * 1.6);
       const stride = Math.sin(lionRig.phase) * 0.42;
       lionRig.legFL.rotation.z = stride;
       lionRig.legBR.rotation.z = stride;
@@ -4367,6 +4534,9 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           : 0.4 + 0.6 * Math.max(0, Math.sin(wt.phase));
       }
 
+      // Animated Football Players passing ball continuously on the Synthetic Pitch
+      updateFootballAnimation(pitchObj.animRig, now / 1000, dt);
+
       // Internal Substation LED Floodlight poles (illuminate switchyard at Sunset/Night when lights are ON)
       let anyLightEnabled = false;
       for (const k in states) {
@@ -4375,6 +4545,16 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
           break;
         }
       }
+
+      // Dynamic Photometric Lux Heatmap Shader (Mapa Lux)
+      updatePhotometricLuxHeatmap(
+        luxHeatmap,
+        states,
+        genActive,
+        anyLightEnabled,
+        showLuxHeatmapRef.current,
+        dt
+      );
       const subFloodBoost = anyLightEnabled ? (isNight ? 1.45 : isSunset ? 1.15 : 0.25) : 0;
       for (let f = 0; f < substationObj.floodRigs.length; f++) {
         const fr = substationObj.floodRigs[f];
@@ -4405,10 +4585,16 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         const isSouthPole = selRig.spec.id === 'ap-5';
         selectionRing.position.set(
           selRig.spec.position[0],
-          selRig.spec.category === 'vial' ? 0.14 : 0.08,
-          selRig.spec.category === 'vial' ? (isSouthPole ? 8.85 : 2.75) : selRig.spec.position[2]
+          selRig.spec.category === 'vial' || selRig.spec.category === 'reflector' ? 0.14 : 0.08,
+          selRig.spec.category === 'vial'
+            ? isSouthPole
+              ? 8.85
+              : 2.75
+            : selRig.spec.position[2]
         );
-        selectionRing.scale.setScalar(selRig.spec.category === 'vial' ? 1.45 : 1.0);
+        selectionRing.scale.setScalar(
+          selRig.spec.category === 'reflector' ? 1.7 : selRig.spec.category === 'vial' ? 1.45 : 1.0
+        );
       } else if (selEq === 'generator') {
         selectionRing.visible = true;
         selectionRing.position.set(3.8, 0.14, 13.4);
@@ -4502,8 +4688,8 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         }
 
         exploreState.pos.y = THREE.MathUtils.clamp(exploreState.pos.y, 0.75, 28);
-        exploreState.pos.x = THREE.MathUtils.clamp(exploreState.pos.x, -36, 70);
-        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -24, 72);
+        exploreState.pos.x = THREE.MathUtils.clamp(exploreState.pos.x, -36, 74);
+        exploreState.pos.z = THREE.MathUtils.clamp(exploreState.pos.z, -24, 86);
 
         camera.position.copy(exploreState.pos);
         _vecB.set(
@@ -4611,6 +4797,8 @@ export const Neighborhood3D: React.FC<Neighborhood3DProps> = ({
         wireMeshTex,
         gravelTex.map,
         gravelTex.bump,
+        turfTex.turfMap,
+        turfTex.ballMap,
       ].forEach((t) => t.dispose());
 
       scene.traverse((obj) => {

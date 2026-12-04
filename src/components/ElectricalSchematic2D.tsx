@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Download, Printer, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
-import { HOUSES, LUMINAIRES, SUBSTATION_SPEC, WIND_TURBINES } from '../data/lightingData';
+import { CANCHA_SPEC, HOUSES, LUMINAIRES, SUBSTATION_SPEC, WIND_TURBINES } from '../data/lightingData';
 import { LumenCalcResult } from '../utils/lumenCalculator';
 import { exportNeighborhoodPdf } from '../utils/pdfExporter';
 
@@ -9,15 +9,15 @@ interface ElectricalSchematic2DProps {
   luminaireStates: Record<string, boolean>;
 }
 
-const SCALE = 9.4;
+const SCALE = 8.0;
 const WORLD_Z_MIN = -6.2;
 
 function toSvgX(wx: number): number {
-  return 390 + wx * SCALE;
+  return 420 + wx * SCALE;
 }
 
 function toSvgY(wz: number): number {
-  return 42 + (wz - WORLD_Z_MIN) * SCALE;
+  return 38 + (wz - WORLD_Z_MIN) * SCALE;
 }
 
 export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
@@ -61,6 +61,8 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
   const avWatts = avLums.reduce((s, l) => s + l.watts, 0);
   const apLums = LUMINAIRES.filter((l) => l.houseId === 'calle');
   const apWatts = apLums.reduce((s, l) => s + l.watts, 0);
+  const canchaLums = LUMINAIRES.filter((l) => l.houseId === 'cancha');
+  const canchaWatts = canchaLums.reduce((s, l) => s + l.watts, 0);
 
   const circuitSummary = [
     {
@@ -128,6 +130,17 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
       amps: (apWatts / (220 * 0.96)).toFixed(2),
       itm: '2×20 A + Fotocelda NEMA',
       cable: '2×4.0 mm² NYY + T (Ducto HDPE)',
+    },
+    {
+      circuit: 'C-DEP (T-CD)',
+      desc: `Cancha Sintética ${CANCHA_SPEC.code} (${canchaLums.length} Reflectores LED 200W)`,
+      count: canchaLums.length,
+      watts: canchaWatts,
+      demandFactor: 1.0,
+      maxDemandW: canchaWatts,
+      amps: (canchaWatts / (220 * 0.96)).toFixed(2),
+      itm: '2×20 A + ID 2×25A 30mA',
+      cable: '2×4.0 mm² NYY + T (CNE)',
     },
   ];
 
@@ -237,10 +250,10 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   1. MEMORIA DESCRIPTIVA DEL PROYECTO
                 </h4>
                 <p>
-                  El proyecto <strong>Presentación de planos eléctricos (Colaboraciones Mejía / Leyder)</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de tres viviendas norte (5.20 m × 5.20 m), vivienda sur con techo a dos aguas (4.80 m × 4.80 m) respaldada por grupo electrógeno GE-01, galpón avícola (20.00 m × 20.00 m) y alumbrado público vial LED.
+                  El proyecto <strong>Presentación de planos eléctricos (Colaboraciones Mejía / Leyder)</strong> comprende el diseño luminotécnico y eléctrico en baja tensión (220V monofásico, 60Hz) de tres viviendas norte (5.20 m × 5.20 m), vivienda sur con techo a dos aguas (4.80 m × 4.80 m) respaldada por grupo electrógeno GE-01, galpón avícola (20.00 m × 20.00 m), cancha deportiva sintética ({CANCHA_SPEC.dimensionsM} = {CANCHA_SPEC.areaSqm} m², 4 reflectores LED 200 W) y alumbrado público vial LED.
                 </p>
                 <p>
-                  En generación y transformación, incorpora el <strong>Parque Eólico (AE-01 y AE-02, 2 × 2.0 MW · 690 V AC)</strong> conectado mediante líneas aéreas hacia la <strong>Subestación Eléctrica SE-01 (28.00 m × 29.00 m = 812.00 m², 60 / 22.9 / 10 kV · 10/12.5 MVA)</strong>, desde donde se interconecta al corredor de Alta Tensión del barrio y tableros <strong>TG, TD-1..3 y T-AV</strong>.
+                  En generación y transformación, incorpora el <strong>Parque Eólico (AE-01 y AE-02, 2 × 2.0 MW · 690 V AC)</strong> conectado mediante líneas aéreas hacia la <strong>Subestación Eléctrica SE-01 (28.00 m × 29.00 m = 812.00 m², 60 / 22.9 / 10 kV · 10/12.5 MVA)</strong>, desde donde se interconecta al corredor de Alta Tensión del barrio y tableros <strong>TG, TD-1..3, T-AV y T-CD</strong>.
                 </p>
               </div>
 
@@ -346,9 +359,9 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               </defs>
               <rect x="20" y="20" width="1140" height="655" fill="url(#cadPaperGrid)" />
 
-              {/* Side Reference Annotations in outer margins (outside world bounds x: 235..916) */}
+              {/* Side Reference Annotations in outer margins (outside world bounds x: 288..868) */}
               <g fontFamily="IBM Plex Mono, monospace" fill="#334155">
-                <rect x="28" y="42" width="196" height="128" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
+                <rect x="28" y="42" width="244" height="142" fill="#f8fafc" stroke="#94a3b8" strokeWidth="1" />
                 <text x="36" y="59" fontSize="8.5" fontWeight="700" fill="#0f172a">
                   CUADRO DE ÁREAS Y CARGAS
                 </text>
@@ -356,75 +369,90 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 <text x="36" y="89" fontSize="7.2">· Viv. Calamina: 4.8×4.8 m (23.0 m²)</text>
                 <text x="36" y="103" fontSize="7.2">· Grupo GE-01: 220V · 60Hz · 1800 RPM</text>
                 <text x="36" y="117" fontSize="7.2">· Galpón Avícola: 20×20 m (400 m²)</text>
-                <text x="36" y="131" fontSize="7.2">· Parque Eólico: 2 × 2.0 MW (4.0 MW)</text>
-                <text x="36" y="145" fontSize="7.2">· Subestación SE-01: 28×29 m (812 m²)</text>
-                <text x="36" y="159" fontSize="7.2">· Alumbrado Vial: 5 Postes LED 70 W</text>
+                <text x="36" y="131" fontSize="7.2">· Cancha CD-01: 28×18 m (504 m²)</text>
+                <text x="36" y="145" fontSize="7.2">· Parque Eólico: 2 × 2.0 MW (4.0 MW)</text>
+                <text x="36" y="159" fontSize="7.2">· Subestación SE-01: 28×29 m (812 m²)</text>
+                <text x="36" y="173" fontSize="7.2">· Alumbrado Vial: 5 Postes LED 70 W</text>
 
-                <rect x="28" y="182" width="196" height="92" fill="#fffbeb" stroke="#d97706" strokeWidth="1" />
-                <text x="36" y="199" fontSize="8.5" fontWeight="700" fill="#92400e">
-                  SECTOR AVÍCOLA (C-AV)
+                <rect x="28" y="196" width="244" height="110" fill="#fffbeb" stroke="#d97706" strokeWidth="1" />
+                <text x="36" y="213" fontSize="8.5" fontWeight="700" fill="#92400e">
+                  SECTOR AVÍCOLA Y DEPORTIVO
                 </text>
-                <text x="36" y="215" fontSize="7.2">· 6 Focos Incandescentes 150 W</text>
-                <text x="36" y="229" fontSize="7.2">· Calefacción e iluminación nidos</text>
-                <text x="36" y="243" fontSize="7.2">· Comederos + nidos perimetrales</text>
-                <text x="36" y="257" fontSize="7.2">· Tablero T-AV + ID 30mA (CNE 120)</text>
+                <text x="36" y="229" fontSize="7.2">· Galpón C-AV: 6 Focos Incand. 150 W</text>
+                <text x="36" y="243" fontSize="7.2">· Calefacción e iluminación de nidos</text>
+                <text x="36" y="257" fontSize="7.2">· Cancha CD-01 (C-DEP): 4×200W LED</text>
+                <text x="36" y="271" fontSize="7.2">· REF-C1..4: 26,000 lm · 5700K · IP66</text>
+                <text x="36" y="285" fontSize="7.2">· Postes 8.2m · 200-300 lx (EM.010)</text>
+                <text x="36" y="299" fontSize="7.2">· Prolongación vial hasta portón CD-01</text>
 
-                <rect x="930" y="42" width="220" height="142" fill="#f0f9ff" stroke="#0284c7" strokeWidth="1" />
-                <text x="938" y="59" fontSize="8.5" fontWeight="700" fill="#0369a1">
+                <rect x="884" y="42" width="266" height="142" fill="#f0f9ff" stroke="#0284c7" strokeWidth="1" />
+                <text x="894" y="59" fontSize="8.5" fontWeight="700" fill="#0369a1">
                   GENERACIÓN EÓLICA Y SE-01
                 </text>
-                <text x="938" y="75" fontSize="7.2">· AE-01 / AE-02: 2.0 MW c/u · 690V AC</text>
-                <text x="938" y="89" fontSize="7.2">· Trafo Elevador en base → Línea MT</text>
-                <text x="938" y="103" fontSize="7.2">· Tramo 1: Postes Eólicos → Pórtico Sur</text>
-                <text x="938" y="117" fontSize="7.2">· SE-01: Trafo 10/12.5 MVA (60/22.9kV)</text>
-                <text x="938" y="131" fontSize="7.2">· Patio: Interruptores SF6 + Secc. 89</text>
-                <text x="938" y="145" fontSize="7.2">· Sala SCADA + 4 Reflectores LED int.</text>
-                <text x="938" y="159" fontSize="7.2">· Tramo 2: Pórtico N → Red AT Barrio</text>
-                <text x="938" y="173" fontSize="7.2">· Prolongación Vial: Pista asfáltica E-S</text>
+                <text x="894" y="75" fontSize="7.2">· AE-01 / AE-02: 2.0 MW c/u · 690V AC</text>
+                <text x="894" y="89" fontSize="7.2">· Trafo Elevador en base → Línea MT</text>
+                <text x="894" y="103" fontSize="7.2">· Tramo 1: Postes Eólicos → Pórtico Sur</text>
+                <text x="894" y="117" fontSize="7.2">· SE-01: Trafo 10/12.5 MVA (60/22.9kV)</text>
+                <text x="894" y="131" fontSize="7.2">· Patio: Interruptores SF6 + Secc. 89</text>
+                <text x="894" y="145" fontSize="7.2">· Sala SCADA + 4 Reflectores LED int.</text>
+                <text x="894" y="159" fontSize="7.2">· Tramo 2: Pórtico N → Red AT Barrio</text>
+                <text x="894" y="173" fontSize="7.2">· Prolongación Vial: Acceso SE-01 y CD-01</text>
               </g>
 
               {/* Outer Overall Dimension Line (Top) */}
-              <line x1={toSvgX(-10.8)} y1="34" x2={toSvgX(10.8)} y2="34" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(-10.8)} y1="29" x2={toSvgX(-10.8)} y2="39" stroke="#0369a1" strokeWidth="1.2" />
-              <line x1={toSvgX(10.8)} y1="29" x2={toSvgX(10.8)} y2="39" stroke="#0369a1" strokeWidth="1.2" />
-              <text x={toSvgX(0)} y="30" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.8" fontWeight="700" fill="#0369a1">
+              <line x1={toSvgX(-10.8)} y1="32" x2={toSvgX(10.8)} y2="32" stroke="#0369a1" strokeWidth="1.2" />
+              <line x1={toSvgX(-10.8)} y1="27" x2={toSvgX(-10.8)} y2="37" stroke="#0369a1" strokeWidth="1.2" />
+              <line x1={toSvgX(10.8)} y1="27" x2={toSvgX(10.8)} y2="37" stroke="#0369a1" strokeWidth="1.2" />
+              <text x={toSvgX(0)} y="28" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.5" fontWeight="700" fill="#0369a1">
                 FRENTE CONJUNTO NORTE: 21.60 m (3 LOTES 5.20 m × 5.20 m)
               </text>
 
-              {/* Street & Sidewalks + Road Extension to Substation SE-01 */}
+              {/* Street & Sidewalks + Road Extension to Substation SE-01 & Football Pitch CD-01 */}
               <rect x={toSvgX(-16.5)} y={toSvgY(1.4)} width={35.5 * SCALE} height={1.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="1" />
-              <text x={toSvgX(-16.2)} y={toSvgY(2.45)} fontFamily="IBM Plex Mono, monospace" fontSize="5.8" fill="#475569">
+              <text x={toSvgX(-16.2)} y={toSvgY(2.45)} fontFamily="IBM Plex Mono, monospace" fontSize="5.5" fill="#475569">
                 VEREDA NORTE (1.60 m)
               </text>
 
-              {/* Main Street + Curved Extension + Southbound Access Road to SE-01 */}
+              {/* Main Street + Curved Extension + Southbound Access Road to SE-01 & Cancha CD-01 */}
               <path
-                d={`M ${toSvgX(-16.5)} ${toSvgY(3.0)} L ${toSvgX(19.8)} ${toSvgY(3.0)} A ${6.4 * SCALE} ${6.4 * SCALE} 0 0 1 ${toSvgX(26.2)} ${toSvgY(9.4)} L ${toSvgX(26.2)} ${toSvgY(28.2)} L ${toSvgX(28.0)} ${toSvgY(28.2)} L ${toSvgX(28.0)} ${toSvgY(33.8)} L ${toSvgX(20.6)} ${toSvgY(33.8)} L ${toSvgX(20.6)} ${toSvgY(9.4)} A ${0.8 * SCALE} ${0.8 * SCALE} 0 0 0 ${toSvgX(19.8)} ${toSvgY(8.6)} L ${toSvgX(-16.5)} ${toSvgY(8.6)} Z`}
+                d={`M ${toSvgX(-16.5)} ${toSvgY(3.0)} L ${toSvgX(19.8)} ${toSvgY(3.0)} A ${6.4 * SCALE} ${6.4 * SCALE} 0 0 1 ${toSvgX(26.2)} ${toSvgY(9.4)} L ${toSvgX(26.2)} ${toSvgY(28.2)} L ${toSvgX(28.0)} ${toSvgY(28.2)} L ${toSvgX(28.0)} ${toSvgY(33.8)} L ${toSvgX(26.2)} ${toSvgY(33.8)} L ${toSvgX(26.2)} ${toSvgY(58.7)} L ${toSvgX(27.5)} ${toSvgY(58.7)} L ${toSvgX(27.5)} ${toSvgY(64.3)} L ${toSvgX(20.6)} ${toSvgY(64.3)} L ${toSvgX(20.6)} ${toSvgY(9.4)} A ${0.8 * SCALE} ${0.8 * SCALE} 0 0 0 ${toSvgX(19.8)} ${toSvgY(8.6)} L ${toSvgX(-16.5)} ${toSvgY(8.6)} Z`}
                 fill="#f1f5f9"
                 stroke="#111827"
                 strokeWidth="1.3"
               />
               <path
-                d={`M ${toSvgX(-16.2)} ${toSvgY(5.8)} L ${toSvgX(19.8)} ${toSvgY(5.8)} A ${3.6 * SCALE} ${3.6 * SCALE} 0 0 1 ${toSvgX(23.4)} ${toSvgY(9.4)} L ${toSvgX(23.4)} ${toSvgY(31.0)} L ${toSvgX(27.8)} ${toSvgY(31.0)}`}
+                d={`M ${toSvgX(-16.2)} ${toSvgY(5.8)} L ${toSvgX(19.8)} ${toSvgY(5.8)} A ${3.6 * SCALE} ${3.6 * SCALE} 0 0 1 ${toSvgX(23.4)} ${toSvgY(9.4)} L ${toSvgX(23.4)} ${toSvgY(61.5)} L ${toSvgX(27.4)} ${toSvgY(61.5)} M ${toSvgX(23.4)} ${toSvgY(31.0)} L ${toSvgX(27.8)} ${toSvgY(31.0)}`}
                 fill="none"
                 stroke="#64748b"
                 strokeWidth="1.1"
                 strokeDasharray="8 6"
               />
-              <text x={toSvgX(0)} y={toSvgY(5.3)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.8" fontWeight="600" fill="#334155">
+              <text x={toSvgX(0)} y={toSvgY(5.3)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.5" fontWeight="600" fill="#334155">
                 PISTA ASFALTADA (5.60 m) — POSTES C/7.00 m
               </text>
               <text
                 x={toSvgX(23.4)}
-                y={toSvgY(21.0)}
+                y={toSvgY(22.0)}
                 textAnchor="middle"
-                transform={`rotate(-90 ${toSvgX(23.4)} ${toSvgY(21.0)})`}
+                transform={`rotate(-90 ${toSvgX(23.4)} ${toSvgY(22.0)})`}
                 fontFamily="IBM Plex Mono, monospace"
-                fontSize="6.2"
+                fontSize="5.8"
                 fontWeight="700"
                 fill="#475569"
               >
-                PROLONGACIÓN VIAL ACCESO SE-01
+                ACCESO SE-01
+              </text>
+              <text
+                x={toSvgX(23.4)}
+                y={toSvgY(53.0)}
+                textAnchor="middle"
+                transform={`rotate(-90 ${toSvgX(23.4)} ${toSvgY(53.0)})`}
+                fontFamily="IBM Plex Mono, monospace"
+                fontSize="5.8"
+                fontWeight="700"
+                fill="#475569"
+              >
+                ACCESO CANCHA CD-01
               </text>
 
               {/* Crosswalk */}
@@ -586,7 +614,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               <g>
                 {/* Collector / Transmission Lines from AE-01 & AE-02 through intermediate poles to SE-01 South Gantry */}
                 <polyline
-                  points={`${toSvgX(-11.0)},${toSvgY(56.0)} ${toSvgX(-8.2)},${toSvgY(49.5)} ${toSvgX(13.8)},${toSvgY(49.5)} ${toSvgX(26.5)},${toSvgY(48.2)} ${toSvgX(37.5)},${toSvgY(46.8)} ${toSvgX(42.0)},${toSvgY(42.5)}`}
+                  points={`${toSvgX(-11.0)},${toSvgY(56.0)} ${toSvgX(-8.2)},${toSvgY(49.5)} ${toSvgX(13.8)},${toSvgY(49.5)} ${toSvgX(27.4)},${toSvgY(47.6)} ${toSvgX(37.5)},${toSvgY(46.8)} ${toSvgX(42.0)},${toSvgY(42.5)}`}
                   fill="none"
                   stroke="#0284c7"
                   strokeWidth="1.4"
@@ -605,7 +633,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 {[
                   { x: -8.2, z: 49.5 },
                   { x: 13.8, z: 49.5 },
-                  { x: 26.5, z: 48.2 },
+                  { x: 27.4, z: 47.6 },
                   { x: 37.5, z: 46.8 },
                 ].map((pt, idx) => (
                   <g key={`wt-pole-${idx}`}>
@@ -718,8 +746,60 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   </g>
                 ))}
 
-                <text x={toSvgX(42.0)} y={toSvgY(47.2)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="700" fill="#0f172a">
+                <text x={toSvgX(42.0)} y={toSvgY(47.0)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.6" fontWeight="700" fill="#0f172a">
                   SUBESTACIÓN ELÉCTRICA SE-01 (28.00 m × 29.00 m = 812.00 m²)
+                </text>
+              </g>
+
+              {/* CANCHA DEPORTIVA SINTÉTICA CD-01 (x: 27.5..55.5, z: 52.5..70.5 = 28m x 18m = 504 m²) */}
+              <g>
+                {/* Containment wire fence with West gate opening (z = 58.7..64.3) */}
+                <rect
+                  x={toSvgX(27.5)}
+                  y={toSvgY(52.5)}
+                  width={28.0 * SCALE}
+                  height={18.0 * SCALE}
+                  fill="#dcfce7"
+                  stroke="#15803d"
+                  strokeWidth="1.8"
+                  strokeDasharray="5 3"
+                />
+                <line x1={toSvgX(27.5)} y1={toSvgY(58.7)} x2={toSvgX(27.5)} y2={toSvgY(64.3)} stroke="#dcfce7" strokeWidth="3.5" />
+                <text x={toSvgX(27.1)} y={toSvgY(61.8)} textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="5.2" fontWeight="700" fill="#15803d">
+                  INGRESO
+                </text>
+
+                {/* Turf play surface & white regulation pitch lines */}
+                <rect x={toSvgX(29.0)} y={toSvgY(54.0)} width={25.0 * SCALE} height={15.0 * SCALE} fill="#bbf7d0" stroke="#ffffff" strokeWidth="1.3" />
+                <line x1={toSvgX(41.5)} y1={toSvgY(54.0)} x2={toSvgX(41.5)} y2={toSvgY(69.0)} stroke="#ffffff" strokeWidth="1.1" />
+                <circle cx={toSvgX(41.5)} cy={toSvgY(61.5)} r={2.6 * SCALE} fill="none" stroke="#ffffff" strokeWidth="1.1" />
+                <circle cx={toSvgX(41.5)} cy={toSvgY(61.5)} r="1.8" fill="#ffffff" />
+                {/* West & East penalty areas + goals */}
+                <rect x={toSvgX(29.0)} y={toSvgY(57.8)} width={3.6 * SCALE} height={7.4 * SCALE} fill="none" stroke="#ffffff" strokeWidth="1" />
+                <rect x={toSvgX(50.4)} y={toSvgY(57.8)} width={3.6 * SCALE} height={7.4 * SCALE} fill="none" stroke="#ffffff" strokeWidth="1" />
+                <rect x={toSvgX(28.4)} y={toSvgY(59.7)} width={0.6 * SCALE} height={3.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="0.9" />
+                <rect x={toSvgX(54.0)} y={toSvgY(59.7)} width={0.6 * SCALE} height={3.6 * SCALE} fill="#f8fafc" stroke="#475569" strokeWidth="0.9" />
+
+                {/* Underground perimeter feeder C-DEP for REF-C1..4 */}
+                <rect
+                  x={toSvgX(28.35)}
+                  y={toSvgY(53.35)}
+                  width={26.3 * SCALE}
+                  height={16.3 * SCALE}
+                  fill="none"
+                  stroke="#0284c7"
+                  strokeWidth="1.1"
+                  strokeDasharray="4 3"
+                />
+
+                {/* Sub-panel T-CD at West entrance */}
+                <rect x={toSvgX(27.9)} y={toSvgY(57.4)} width="9" height="6" fill="#111827" />
+                <text x={toSvgX(28.6)} y={toSvgY(57.0)} fontFamily="IBM Plex Mono, monospace" fontSize="5.4" fontWeight="700" fill="#dc2626">
+                  T-CD
+                </text>
+
+                <text x={toSvgX(41.5)} y={toSvgY(71.8)} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.6" fontWeight="700" fill="#15803d">
+                  CANCHA DEPORTIVA SINTÉTICA CD-01 (28.00 m × 18.00 m = 504.00 m²) · 4×200W LED
                 </text>
               </g>
 
@@ -854,6 +934,39 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   );
                 }
 
+                if (lum.category === 'reflector') {
+                  const aimDx = 41.5 - lum.position[0];
+                  const aimDz = 61.5 - lum.position[2];
+                  const aimLen = Math.hypot(aimDx, aimDz) || 1;
+                  const ux = (aimDx / aimLen) * 9;
+                  const uy = (aimDz / aimLen) * 9;
+                  const isLeft = lum.position[0] < 41.5;
+                  const isTop = lum.position[2] < 61.5;
+                  return (
+                    <g key={lum.id}>
+                      <circle cx={cx} cy={cy} r="4.2" fill={isOn ? '#e0f2fe' : '#ffffff'} stroke="#0369a1" strokeWidth="1.4" />
+                      <line x1={cx} y1={cy} x2={cx + ux} y2={cy + uy} stroke="#0369a1" strokeWidth="1.5" />
+                      <polygon
+                        points={`${cx + ux * 0.55},${cy + uy * 0.55} ${cx + ux * 1.25 - uy * 0.35},${cy + uy * 1.25 + ux * 0.35} ${cx + ux * 1.25 + uy * 0.35},${cy + uy * 1.25 - ux * 0.35}`}
+                        fill={isOn ? '#38bdf8' : '#ffffff'}
+                        stroke="#0f172a"
+                        strokeWidth="0.8"
+                      />
+                      <text
+                        x={cx + (isLeft ? -7 : 7)}
+                        y={cy + (isTop ? -6 : 10)}
+                        textAnchor={isLeft ? 'end' : 'start'}
+                        fontFamily="IBM Plex Mono, monospace"
+                        fontSize="5.8"
+                        fontWeight="700"
+                        fill="#0369a1"
+                      >
+                        {lum.code} (200W)
+                      </text>
+                    </g>
+                  );
+                }
+
                 if (lum.category === 'braquete') {
                   return (
                     <g key={lum.id}>
@@ -900,7 +1013,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
 
               <g fontFamily="IBM Plex Mono, monospace" fontSize="8.3" fill="#111827">
                 <rect x="34" y="707" width="14" height="8" fill="#111827" />
-                <text x="56" y="714">TG / TD / T-AV: Tableros de Distribución</text>
+                <text x="56" y="714">TG / TD / T-AV / T-CD: Tableros de Distribución</text>
 
                 <rect x="34" y="730" width="12" height="12" fill="#fef9c3" stroke="#dc2626" strokeWidth="1.2" />
                 <line x1="34" y1="730" x2="46" y2="742" stroke="#dc2626" strokeWidth="1" />
@@ -912,7 +1025,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 <text x="56" y="766">S / 2S / S3: Interruptores y Conmutación</text>
 
                 <circle cx="40" cy="788" r="5.5" fill="#fef3c7" stroke="#0369a1" strokeWidth="1.4" />
-                <text x="56" y="791">AP / REF.LED: Poste Vial / Reflector SE-01</text>
+                <text x="56" y="791">AP / REF-C1..4: Poste Vial / Reflector 200W</text>
 
                 <line x1="30" y1="814" x2="50" y2="814" stroke="#dc2626" strokeWidth="1.5" />
                 <text x="56" y="817">Tubería empotrada PVC-P (TW-80) / NYY</text>
@@ -945,8 +1058,8 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
               <text x="970" y="698" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fontWeight="700" fill="#111827">
                 PRESENTACIÓN DE PLANOS ELÉCTRICOS
               </text>
-              <text x="795" y="732" fontFamily="IBM Plex Mono, monospace" fontSize="8.8" fontWeight="700" fill="#111827">
-                PROYECTO: PARQUE EÓLICO, SE-01, RESIDENCIAL Y AVÍCOLA
+              <text x="795" y="732" fontFamily="IBM Plex Mono, monospace" fontSize="8.3" fontWeight="700" fill="#111827">
+                PROYECTO: EÓLICO, SE-01, CANCHA, AVÍCOLA Y RESIDENCIAL
               </text>
               <text x="795" y="750" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#334155">
                 NORMATIVA: CNE-UTILIZACIÓN &amp; SUMINISTRO / EM.010 / DGE
@@ -955,7 +1068,7 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                 SISTEMA: 60/22.9/10 kV · BT 220V ~ 60Hz
               </text>
               <text x="795" y="806" fontFamily="IBM Plex Mono, monospace" fontSize="9.2" fontWeight="700" fill="#dc2626">
-                LÁMINA: IE-02 · PLANTA INTEGRAL EÓLICA, SE-01 Y BT
+                LÁMINA: IE-02 · PLANTA INTEGRAL EÓLICA, SE-01, CD-01 Y BT
               </text>
               <text x="795" y="826" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fill="#475569">
                 GEN. EÓLICA: 4.0 MW · CARGA BT: {totalInstalledW} W ({totalPoints} PTS) · PÁG. 2/3
@@ -1064,30 +1177,31 @@ export const ElectricalSchematic2D: React.FC<ElectricalSchematic2DProps> = ({
                   </text>
 
                   {/* Busbar */}
-                  <line x1="48" y1="112" x2="604" y2="112" stroke="#111827" strokeWidth="2.8" />
+                  <line x1="48" y1="112" x2="608" y2="112" stroke="#111827" strokeWidth="2.8" />
 
                   {[
-                    { x: 68, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c1Watts} W Casa 1`, color: '#dc2626' },
-                    { x: 168, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c2Watts} W Casa 2`, color: '#dc2626' },
-                    { x: 268, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c3Watts} W Casa 3`, color: '#dc2626' },
-                    { x: 368, label: 'C-GEN (GE-01)', desc: '220V · 1800RPM', wire: '2×4mm² NYY', load: `${leyWatts} W Calamina`, color: '#d97706' },
-                    { x: 472, label: 'C-AV (T-AV)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${avWatts} W Galpón`, color: '#b45309' },
-                    { x: 578, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: `${apWatts} W ${apLums.length} Postes`, color: '#0369a1' },
+                    { x: 64, label: 'C-1 (TD-1)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c1Watts} W Casa 1`, color: '#dc2626' },
+                    { x: 152, label: 'C-2 (TD-2)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c2Watts} W Casa 2`, color: '#dc2626' },
+                    { x: 240, label: 'C-3 (TD-3)', desc: '2×15A · ID 30mA', wire: '2×2.5mm² TW', load: `${c3Watts} W Casa 3`, color: '#dc2626' },
+                    { x: 328, label: 'C-GEN (GE-01)', desc: '220V · 1800RPM', wire: '2×4mm² NYY', load: `${leyWatts} W Calamina`, color: '#d97706' },
+                    { x: 418, label: 'C-AV (T-AV)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${avWatts} W Galpón`, color: '#b45309' },
+                    { x: 506, label: 'C-AP (Vial)', desc: '2×20A · Fotocelda', wire: '2×4mm² NYY+T', load: `${apWatts} W ${apLums.length} Postes`, color: '#0369a1' },
+                    { x: 592, label: 'C-DEP (T-CD)', desc: '2×20A · ID 30mA', wire: '2×4mm² NYY+T', load: `${canchaWatts} W Cancha`, color: '#15803d' },
                   ].map((br) => (
                     <g key={br.label}>
                       <line x1={br.x} y1="112" x2={br.x} y2="178" stroke={br.color} strokeWidth="1.8" />
                       <path d={`M ${br.x} 130 Q ${br.x + 10} 138 ${br.x} 146`} fill="none" stroke={br.color} strokeWidth="1.8" />
                       <polygon points={`${br.x - 4},176 ${br.x + 4},176 ${br.x},184`} fill={br.color} />
-                      <text x={br.x} y="198" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill={br.color}>
+                      <text x={br.x} y="198" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.4" fontWeight="700" fill={br.color}>
                         {br.label}
                       </text>
-                      <text x={br.x} y="211" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.3" fill="#334155">
+                      <text x={br.x} y="211" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.6" fill="#334155">
                         {br.desc}
                       </text>
-                      <text x={br.x} y="223" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.3" fill="#334155">
+                      <text x={br.x} y="223" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="6.6" fill="#334155">
                         {br.wire}
                       </text>
-                      <text x={br.x} y="235" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.8" fontWeight="700" fill="#111827">
+                      <text x={br.x} y="235" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7.1" fontWeight="700" fill="#111827">
                         {br.load}
                       </text>
                     </g>

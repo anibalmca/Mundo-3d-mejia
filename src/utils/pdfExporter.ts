@@ -97,7 +97,7 @@ export async function exportNeighborhoodPdf(
   doc.setFontSize(8.0);
   doc.setTextColor(51, 65, 85);
   const descLines = doc.splitTextToSize(
-    'El proyecto Presentación de planos eléctricos (Colaboraciones Mejía / Leyder) abarca el diseño BT (220V ~ 60Hz) de 3 viviendas (5.20x5.20m), vivienda calamina (4.80x4.80m) con grupo GE-01, galpón avícola (20x20m) y alumbrado vial LED; integrado al Parque Eólico (AE-01/AE-02, 2x2.0 MW) y la Subestación SE-01 (28x29m = 812 m², 60/22.9/10 kV · 10/12.5 MVA).',
+    'El proyecto Presentación de planos eléctricos (Colaboraciones Mejía / Leyder) abarca el diseño BT (220V ~ 60Hz) de 3 viviendas (5.20x5.20m), vivienda calamina (4.80x4.80m) con GE-01, galpón avícola (20x20m), cancha sintética CD-01 (28x18m = 504 m², 4x200W LED) y alumbrado vial; integrado al Parque Eólico (AE-01/02, 4 MW) y SE-01 (28x29m, 60/22.9kV · 10/12.5 MVA).',
     120
   );
   doc.text(descLines, 20, 61);
@@ -131,7 +131,9 @@ export async function exportNeighborhoodPdf(
   const avW = avList.reduce((s, l) => s + l.watts, 0);
   const apList = LUMINAIRES.filter((l) => l.houseId === 'calle');
   const apW = apList.reduce((s, l) => s + l.watts, 0);
-  const totalW = c1W + c2W + c3W + leyW + avW + apW;
+  const canchaList = LUMINAIRES.filter((l) => l.houseId === 'cancha');
+  const canchaW = canchaList.reduce((s, l) => s + l.watts, 0);
+  const totalW = c1W + c2W + c3W + leyW + avW + apW + canchaW;
   const totalAmps = (totalW / (220 * 0.96)).toFixed(2);
 
   const cRows = [
@@ -141,23 +143,24 @@ export async function exportNeighborhoodPdf(
     ['C-GEN (GE-01)', 'Vivienda Calamina (Incandescentes / Grupo)', '2', `${leyW} W`, '1.00', `${leyW} W`, `${(leyW / 220).toFixed(2)} A`, '2x15A + AVR 1800 RPM · 2x4mm2 NYY'],
     ['C-AV (T-AV)', `Galpón Avícola (${avList.length} Incandescentes 150W)`, `${avList.length}`, `${avW} W`, '1.00', `${avW} W`, `${(avW / 220).toFixed(2)} A`, '2x20A + ID 30mA · 2x4.0mm2 NYY+T'],
     ['C-AP (Vial)', `Alumbrado Público Vial ${apList.length} Postes LED`, `${apList.length}`, `${apW} W`, '1.00', `${apW} W`, `${(apW / (220 * 0.96)).toFixed(2)} A`, '2x20A + Fotocelda · 2x4.0mm2 NYY+T'],
+    ['C-DEP (T-CD)', `Cancha Sintética CD-01 (${canchaList.length} Reflectores 200W)`, `${canchaList.length}`, `${canchaW} W`, '1.00', `${canchaW} W`, `${(canchaW / (220 * 0.96)).toFixed(2)} A`, '2x20A + ID 30mA · 2x4.0mm2 NYY+T'],
   ];
 
-  cy += 6.5;
+  cy += 6.2;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+  doc.setFontSize(7.6);
   cRows.forEach((r, idx) => {
     if (idx % 2 === 1) {
       doc.setFillColor(248, 250, 252);
-      doc.rect(16, cy - 4.2, pageW - 32, 6.5, 'F');
+      doc.rect(16, cy - 4.0, pageW - 32, 6.0, 'F');
     }
     doc.setTextColor(15, 23, 42);
     r.forEach((val, i) => doc.text(val, cXs[i] + 1.5, cy));
-    cy += 6.5;
+    cy += 6.0;
   });
 
   doc.setFillColor(226, 232, 240);
-  doc.rect(16, cy - 4.2, pageW - 32, 7.2, 'F');
+  doc.rect(16, cy - 4.0, pageW - 32, 6.8, 'F');
   doc.setFont('helvetica', 'bold');
   doc.text('TOTAL GENERAL CONJUNTO (ITM GENERAL 2x40A)', 17.5, cy);
   doc.text(`${LUMINAIRES.length}`, cXs[2] + 1.5, cy);
@@ -167,7 +170,7 @@ export async function exportNeighborhoodPdf(
   doc.text(`${totalAmps} A`, cXs[6] + 1.5, cy);
   doc.text('Acometida 2x10mm2 NHX-90 + GE-01 + PAT', cXs[7] + 1.5, cy);
 
-  cy += 9.5;
+  cy += 8.8;
   doc.setFillColor(240, 249, 255);
   doc.setDrawColor(14, 116, 144);
   doc.rect(16, cy - 4.5, pageW - 32, 11, 'FD');
@@ -229,13 +232,13 @@ export async function exportNeighborhoodPdf(
   doc.setTextColor(255, 255, 255);
   headers.forEach((h, i) => doc.text(h, colXs[i] + 1, y));
 
-  y += 4.3;
+  y += 4.1;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.3);
+  doc.setFontSize(6.0);
   LUMINAIRES.forEach((lum, idx) => {
     if (idx % 2 === 0) {
       doc.setFillColor(248, 250, 252);
-      doc.rect(13, y - 2.75, pageW - 26, 3.7, 'F');
+      doc.rect(13, y - 2.45, pageW - 26, 3.3, 'F');
     }
     doc.setTextColor(15, 23, 42);
     const row = [
@@ -250,15 +253,15 @@ export async function exportNeighborhoodPdf(
       `${lum.category === 'vial' ? 'DGE/MEM' : 'EM.010'} (${lum.requiredLux})`.slice(0, 26),
     ];
     row.forEach((cell, i) => doc.text(cell, colXs[i] + 1, y));
-    y += 3.7;
+    y += 3.3;
   });
 
   // Lower half of Page 3: Unifilar SVG (left) + Memoria de Cálculo (right)
-  const lowerY = y + 3.0;
+  const lowerY = y + 2.5;
   if (unifilarSvg) {
     try {
       const uniPng = await rasterizeSvgToPng(unifilarSvg, 1280, 490);
-      doc.addImage(uniPng, 'PNG', 13, lowerY, 156, 60);
+      doc.addImage(uniPng, 'PNG', 13, lowerY, 156, 56);
     } catch {
       // ignore
     }
@@ -266,14 +269,14 @@ export async function exportNeighborhoodPdf(
 
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(148, 163, 184);
-  doc.rect(173, lowerY, pageW - 186, 60, 'FD');
+  doc.rect(173, lowerY, pageW - 186, 56, 'FD');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
+  doc.setFontSize(8.2);
   doc.setTextColor(15, 23, 42);
-  doc.text('MEMORIA DE CÁLCULO (CALCULADORA LUMÍNICA)', 177, lowerY + 6);
+  doc.text('MEMORIA DE CÁLCULO (CALCULADORA LUMÍNICA)', 177, lowerY + 5.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+  doc.setFontSize(7.5);
   const calcLines = [
     `Dimensiones: ${calcResult.input.length} m × ${calcResult.input.width} m (S = ${calcResult.areaSqm} m²)`,
     `Altura de montaje útil (h): ${calcResult.mountingHeight} m`,
@@ -285,7 +288,7 @@ export async function exportNeighborhoodPdf(
     `Norma: ${calcResult.normArticle}`,
   ];
   calcLines.forEach((line, idx) => {
-    doc.text(line, 177, lowerY + 13 + idx * 5.8);
+    doc.text(line, 177, lowerY + 12 + idx * 5.4);
   });
 
   doc.save('Expediente_Electrico_Mundo_3D_Mejia_SAC.pdf');

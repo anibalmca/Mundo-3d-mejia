@@ -1,9 +1,15 @@
-export type LuminaireCategory = 'panel' | 'downlight' | 'braquete' | 'vial' | 'incandescente';
+export type LuminaireCategory =
+  | 'panel'
+  | 'downlight'
+  | 'braquete'
+  | 'vial'
+  | 'incandescente'
+  | 'reflector';
 
 export interface LuminaireSpec {
   id: string;
   code: string;
-  houseId: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'galpon' | 'calle';
+  houseId: 'casa1' | 'casa2' | 'casa3' | 'leyder' | 'galpon' | 'calle' | 'cancha';
   houseLabel: string;
   roomLabel: string;
   name: string;
@@ -155,6 +161,18 @@ export interface SubstationSpec {
   bounds: { xMin: number; xMax: number; zMin: number; zMax: number };
   description: string;
 }
+
+export const SUBSTATION_LIGHTING_WATTS = 400; // 4 reflectores LED internos x 100W en patio SE-01
+
+export const CANCHA_SPEC = {
+  code: 'CD-01',
+  name: 'Cancha de Fútbol Sintética Recreativa (Fútbol 7)',
+  dimensionsM: '28.00 m × 18.00 m',
+  areaSqm: 504.0,
+  center: [41.5, 0, 61.5] as [number, number, number],
+  bounds: { xMin: 27.5, xMax: 55.5, zMin: 52.5, zMax: 70.5 },
+  requiredLux: '200 - 300 lx (Deportivo recreativo EM.010)',
+};
 
 export const SUBSTATION_SPEC: SubstationSpec = {
   id: 'substation',
@@ -1026,6 +1044,45 @@ export const LUMINAIRES: LuminaireSpec[] = [
     description:
       'Poste de alumbrado público ubicado estratégicamente en el borde sur de la pista frente a la casa de Leyder, equipado con luminaria vial LED de 70W (9,800 lúmenes, 4000K). Su óptica asimétrica proyecta luz uniforme sobre el carril sur de la calzada asfaltada y el acceso peatonal donde vigila el perro guardián, garantizando 22 lux promedio y protección IP66 / IK09 bajo la Norma Técnica DGE/MEM del Perú.',
   },
+
+  // CANCHA DE FÚTBOL SINTÉTICA (4 POSTES CON REFLECTORES LED 200W)
+  ...[
+    { id: 'cancha-ref1', code: 'REF-C1', corner: 'Esquina Noroeste', pos: [28.2, 8.2, 53.2] as [number, number, number] },
+    { id: 'cancha-ref2', code: 'REF-C2', corner: 'Esquina Noreste', pos: [54.8, 8.2, 53.2] as [number, number, number] },
+    { id: 'cancha-ref3', code: 'REF-C3', corner: 'Esquina Suroeste', pos: [28.2, 8.2, 69.8] as [number, number, number] },
+    { id: 'cancha-ref4', code: 'REF-C4', corner: 'Esquina Sureste', pos: [54.8, 8.2, 69.8] as [number, number, number] },
+  ].map((item) => ({
+    id: item.id,
+    code: item.code,
+    houseId: 'cancha' as const,
+    houseLabel: 'Cancha Sintética',
+    roomLabel: item.corner,
+    name: 'Reflector LED Deportivo Exterior 200W IP66',
+    model: 'MS-FLD200-57K',
+    type: 'Reflector LED Industrial Deportivo',
+    category: 'reflector' as const,
+    watts: 200,
+    lumens: 26000,
+    kelvin: 5700,
+    kelvinLabel: '5700K (Blanco Frío Deportivo)',
+    cri: 80,
+    ipIk: 'IP66 / IK09',
+    powerFactor: 0.96,
+    mountingHeightM: 8.2,
+    requiredLux: '200 - 300 lx (Cancha)',
+    achievedLux: 265,
+    normBody: 'Código Nacional de Electricidad (CNE-Utilización) y Norma RNE EM.010',
+    normRef: 'RNE Norma EM.010 — Campos deportivos recreativos (200-300 lx) y CNE-Utilización Sec. 060/080 con protección diferencial 30 mA y puesta a tierra',
+    priceSoles: 890,
+    circuitId: 'C-DEP',
+    switchLabel: 'CD',
+    switchType: 'simple' as const,
+    position: item.pos,
+    targetPosition: [41.5, 0, 61.5] as [number, number, number],
+    lightColorHex: '#eff6ff',
+    description:
+      'Reflector LED exterior de alta potencia (200 W, 26,000 lúmenes, 130 lm/W) montado a 8.20 m sobre poste metálico galvanizado en las esquinas de la cancha sintética recreativa. Su óptica asimétrica en 5700K con grado hermético IP66 e IK09 proyecta luz uniforme hacia el centro del campo evitando deslumbramiento a jugadores, cumpliendo 265 lux promedio según la Norma EM.010 del RNE y el Código Nacional de Electricidad del Perú.',
+  })),
 ];
 
 export type CalcEnvironmentId = 'sala' | 'dormitorio' | 'cocina' | 'via_publica' | 'personalizado';

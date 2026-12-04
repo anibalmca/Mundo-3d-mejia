@@ -8,6 +8,8 @@ import {
   ChevronUp,
   Compass,
   FileText,
+  Flame,
+  Gauge,
   Home,
   Lightbulb,
   Moon,
@@ -34,6 +36,7 @@ import { EquipmentInspector } from './components/EquipmentInspector';
 import { BuildingInspector } from './components/BuildingInspector';
 import { LumenCalculator } from './components/LumenCalculator';
 import { ElectricalSchematic2D } from './components/ElectricalSchematic2D';
+import { WorldTelemetryHud } from './components/WorldTelemetryHud';
 
 type AppScreen = 'menu' | 'world' | 'calculator' | 'schematic';
 
@@ -53,6 +56,8 @@ export default function App() {
   const [selectedEquipment, setSelectedEquipment] = useState<EquipmentType | null>(null);
   const [selectedBuilding, setSelectedBuilding] = useState<BuildingSpec | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [showLuxHeatmap, setShowLuxHeatmap] = useState(false);
+  const [showPowerMeter, setShowPowerMeter] = useState(false);
   const [focusTargetRequest, setFocusTargetRequest] = useState<{ id: string; seq: number } | null>(
     null
   );
@@ -209,6 +214,7 @@ export default function App() {
         timeOfDay={timeOfDay}
         luminaireStates={luminaireStates}
         generatorOn={generatorOn}
+        showLuxHeatmap={showLuxHeatmap}
         selectedLuminaireId={selectedLuminaire?.id ?? null}
         selectedEquipment={selectedEquipment}
         selectedBuildingId={selectedBuilding?.id ?? null}
@@ -218,6 +224,15 @@ export default function App() {
         navInputRef={navInputRef}
         focusTargetRequest={focusTargetRequest}
         resetCameraSeq={resetCameraSeq}
+      />
+
+      <WorldTelemetryHud
+        showLuxHeatmap={showLuxHeatmap}
+        showPowerMeter={showPowerMeter}
+        luminaireStates={luminaireStates}
+        generatorOn={generatorOn}
+        onCloseHeatmap={() => setShowLuxHeatmap(false)}
+        onClosePowerMeter={() => setShowPowerMeter(false)}
       />
 
       <header className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2">
@@ -344,7 +359,21 @@ export default function App() {
         </button>
 
         {!dockCollapsed && (
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-slate-700/80 bg-slate-950/92 px-4 py-2.5 shadow-2xl">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-950/92 px-3.5 py-2.5 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setShowLuxHeatmap((v) => !v)}
+              aria-pressed={showLuxHeatmap}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                showLuxHeatmap
+                  ? 'bg-orange-500 text-slate-950 hover:bg-orange-400'
+                  : 'border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              <span>Mapa Lux</span>
+            </button>
+
             <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5">
               <button
                 type="button"
@@ -387,7 +416,7 @@ export default function App() {
             <button
               type="button"
               onClick={toggleAllLights}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 allOn || activeCount > 0
                   ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
                   : 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
@@ -399,6 +428,20 @@ export default function App() {
                   ? `Apagar Todo (${activeCount}/${LUMINAIRES.length})`
                   : `Prender Todo (0/${LUMINAIRES.length})`}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowPowerMeter((v) => !v)}
+              aria-pressed={showPowerMeter}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                showPowerMeter
+                  ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                  : 'border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              <Gauge className="h-3.5 w-3.5" />
+              <span>Medidor kW</span>
             </button>
 
             <div className="h-6 w-px bg-slate-800 hidden sm:block" aria-hidden="true" />
